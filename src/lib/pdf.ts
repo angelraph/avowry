@@ -5,6 +5,7 @@ import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf
 import QRCode from "qrcode";
 import { canonicalJson } from "./engine/statement";
 import { day, money, ORIGIN_LABEL, summarySentence } from "./format";
+import { translatedSummary } from "./i18n";
 import type { AssetClassId, SealedDocument } from "./types";
 
 const CLASS_NAME: Record<AssetClassId, string> = {
@@ -12,7 +13,7 @@ const CLASS_NAME: Record<AssetClassId, string> = {
   stocks: "Tokenized stocks and funds",
   commodities: "Tokenized gold and commodities",
   crypto: "Major crypto",
-  speculative: "Small and speculative tokens",
+  speculative: "Small, thinly traded tokens",
   lookalike: "Look-alike tokens (counted as 0)",
 };
 
@@ -117,6 +118,13 @@ export async function makeStatementPdf(input: {
 
   // summary
   text(summarySentence(s, { code: true }), { size: 13, font: serif });
+  const tr = translatedSummary(s, s.reviewerLanguage ?? "en", { code: true });
+  if (tr) {
+    y -= 6;
+    text(tr.title.toUpperCase(), { size: 8, font: bold, color: MUTED });
+    text(tr.text, { size: 11, font: serif });
+    text(tr.note, { size: 7.5, color: MUTED });
+  }
   y -= 10;
 
   // key figures
@@ -142,7 +150,7 @@ export async function makeStatementPdf(input: {
   if (s.classes.length) {
     ensure(30);
     text("WHAT THE MONEY IS HELD IN", { size: 8, font: bold, color: MUTED });
-    for (const c of s.classes) {
+    for (const c of s.classes.filter((x) => x.valueUsd * s.usdToFiat >= 1)) {
       ensure(14);
       page.drawText(clean(CLASS_NAME[c.cls]), { x: X, y, size: 10, font: reg, color: INK });
       const v = clean(
@@ -194,9 +202,10 @@ export async function makeStatementPdf(input: {
         size: 9.5,
         font: reg,
       });
-      const v = clean(`${M(h.valueUsd * s.usdToFiat)}   sell: ${M(h.realisableUsd * s.usdToFiat)}`);
+      const v = clean(`${M(h.valueUsd * s.usdToFiat)}   sell: ${M(h.realisableUsd * s.usdToFiat)}${h.costBasisUsd ? `   cost: ${M(h.costBasisUsd * s.usdToFiat)}` : ""}`);
       page.drawText(v, { x: W - X - reg.widthOfTextAtSize(v, 9.5), y, size: 9.5, font: reg });
       y -= 13;
+      if (h.risk?.flags.length) text(`  Warning: ${h.risk.flags.join("; ")}.`, { size: 8, color: MUTED });
     }
     y -= 6;
     rule();
@@ -208,7 +217,7 @@ export async function makeStatementPdf(input: {
     for (const e of s.provenance.events.slice(0, 60)) {
       text(
         `${day(e.timestamp)}  ${e.symbol} ${e.amount.toLocaleString("en-GB", { maximumFractionDigits: 4 })}  ${ORIGIN_LABEL[e.origin]}${
-          e.label ? ` ("${e.label}", holder's claim)` : ""
+          e.origin === "exchange" ? ` (${e.label}, public exchange label)` : e.label ? ` ("${e.label}", holder's claim)` : ""
         }  tx ${e.txHash.slice(0, 20)}...`,
         { size: 8, font: mono },
       );

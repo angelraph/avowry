@@ -2,9 +2,12 @@
 
 import type { AssetClassId, Declaration, Statement } from "@/lib/types";
 import { day, money, ORIGIN_LABEL, requirementSentence, short } from "@/lib/format";
+import { translatedSummary, type Lang } from "@/lib/i18n";
+import { networkName, txUrl } from "@/lib/chains";
 
 const ORIGIN_COLOR: Record<string, string> = {
   bought: "var(--seal)",
+  exchange: "#2f7d6b",
   before_window: "#4b6cb7",
   own_wallet: "#7a8aa0",
   declared: "var(--warn)",
@@ -16,7 +19,7 @@ export const CLASS_LABEL: Record<AssetClassId, string> = {
   stocks: "Tokenized stocks and funds",
   commodities: "Tokenized gold and commodities",
   crypto: "Major crypto",
-  speculative: "Small and speculative tokens",
+  speculative: "Small, thinly traded tokens",
   lookalike: "Look-alike tokens",
 };
 
@@ -113,12 +116,16 @@ export function StatementView({
   summary,
   declaration,
   preview,
+  viewLang,
 }: {
   s: Statement;
   summary: string;
   declaration?: Declaration | null;
   preview?: boolean;
+  /** Override the statement's own reviewer language (the check page lets reviewers switch). */
+  viewLang?: Lang;
 }) {
+  const translated = translatedSummary(s, viewLang ?? s.reviewerLanguage ?? "en");
   const f = s.fiat;
   const series = s.seasoning.series;
   const total = s.provenance.shares.reduce((a, b) => a + b.valueUsd, 0) || 1;
@@ -147,6 +154,13 @@ export function StatementView({
       <RequirementBanner s={s} />
 
       <blockquote className="border-l-4 border-seal pl-5 font-serif text-xl leading-relaxed">{summary}</blockquote>
+      {translated && (
+        <div className="rounded-xl border border-rule bg-card p-5">
+          <p className="text-xs font-semibold uppercase tracking-wide text-muted">{translated.title}</p>
+          <p className="mt-2 font-serif text-lg leading-relaxed text-navy">{translated.text}</p>
+          <p className="mt-2 text-xs text-muted">{translated.note}</p>
+        </div>
+      )}
 
       <div className="grid gap-px overflow-hidden rounded-xl border border-rule bg-rule sm:grid-cols-3">
         <Figure label="Worth today" value={money(s.totals.marketFiat, f)} sub="At CoinGecko prices" />
@@ -161,6 +175,12 @@ export function StatementView({
       {s.classes.length > 0 && (
         <div className="rounded-xl border border-rule bg-card p-5">
           <h3 className="text-sm font-semibold">What the money is held in</h3>
+          {s.costBasis && s.costBasis.costUsd > 0 && (
+            <p className="mt-1 text-xs text-muted">
+              Where the purchase price is known ({Math.round(s.costBasis.coveredShare * 100)}% of today&apos;s value), the holder paid{" "}
+              {money(s.costBasis.costUsd * s.usdToFiat, f)} for what is now worth {money(s.costBasis.valueUsd * s.usdToFiat, f)}.
+            </p>
+          )}
           <div className="mt-3 flex h-3 overflow-hidden rounded-full bg-rule">
             {s.classes
               .filter((c) => c.valueUsd > 0)
@@ -169,7 +189,7 @@ export function StatementView({
               ))}
           </div>
           <ul className="mt-4 divide-y divide-rule text-sm">
-            {s.classes.map((c) => (
+            {s.classes.filter((c) => c.valueUsd * s.usdToFiat >= 1).map((c) => (
               <li key={c.cls} className="flex flex-wrap items-center justify-between gap-3 py-2.5">
                 <span className="flex items-start gap-2">
                   <span className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: CLASS_COLOR[c.cls] }} />
@@ -240,12 +260,29 @@ export function StatementView({
                 <tr key={h.address}>
                   <td className="px-4 py-3">
                     <div className="font-medium">{h.label}</div>
+                    {h.risk && h.risk.flags.length > 0 && (
+                      <div className="mt-1 flex flex-wrap gap-1">
+                        {h.risk.flags.map((fl) => (
+                          <span key={fl} className="rounded-full bg-warn-soft px-2 py-0.5 text-[11px] text-warn">
+                            ⚠ {fl}
+                          </span>
+                        ))}
+                      </div>
+                    )}
                     <div className="text-xs text-muted">
-                      {h.symbol} · {CLASS_LABEL[h.cls]} · <span className="font-mono">{short(h.address)}</span>
+                      {h.symbol} · {CLASS_LABEL[h.cls]} · {networkName(h.network)} · <span className="font-mono">{short(h.address)}</span>
                     </div>
                   </td>
                   <td className="num px-4 py-3 text-right">{h.amount.toLocaleString(undefined, { maximumFractionDigits: 4 })}</td>
-                  <td className="num px-4 py-3 text-right">{money(h.valueUsd * s.usdToFiat, f)}</td>
+                  <td className="num px-4 py-3 text-right">
+                    {money(h.valueUsd * s.usdToFiat, f)}
+                    {h.costBasisUsd ? (
+                      <span className={`block text-xs ${h.valueUsd >= h.costBasisUsd ? "text-seal" : "text-muted"}`}>
+                        bought for {money(h.costBasisUsd * s.usdToFiat, f)} ({h.valueUsd >= h.costBasisUsd ? "+" : ""}
+                        {Math.round(((h.valueUsd - h.costBasisUsd) / h.costBasisUsd) * 100)}%)
+                      </span>
+                    ) : null}
+                  </td>
                   <td className="num px-4 py-3 text-right">{money(h.realisableUsd * s.usdToFiat, f)}</td>
                   <td className="px-4 py-3 text-xs text-muted">{h.origins.map((o) => ORIGIN_LABEL[o.origin]).join(" · ")}</td>
                 </tr>
@@ -271,9 +308,9 @@ export function StatementView({
                 <span>
                   {day(e.timestamp)} · <b>{e.symbol}</b> {e.amount.toLocaleString(undefined, { maximumFractionDigits: 4 })} ·{" "}
                   {ORIGIN_LABEL[e.origin]}
-                  {e.label ? ` (“${e.label}”, the holder's own label)` : e.counterparty ? ` · ${short(e.counterparty)}` : ""}
+                  {e.origin === "exchange" ? ` · ${e.label} (public exchange label)` : e.label ? ` (“${e.label}”, the holder's own label)` : e.counterparty ? ` · ${short(e.counterparty)}` : ""}
                 </span>
-                <a className="font-mono text-xs text-seal underline" href={`https://solscan.io/tx/${e.txHash}`} target="_blank" rel="noreferrer">
+                <a className="font-mono text-xs text-seal underline" href={txUrl(e.network, e.txHash)} target="_blank" rel="noreferrer">
                   {short(e.txHash)}
                 </a>
               </li>

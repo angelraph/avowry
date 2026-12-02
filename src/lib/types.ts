@@ -7,6 +7,7 @@ export const WRAPPED_SOL = "So11111111111111111111111111111111111111112";
 /** One priced holding, normalised from /onchain/wallets/{a}/balances. */
 export interface Holding {
   wallet: string;
+  network?: string; // "solana" (default) or an EVM network id like "eth" or "base"
   address: string; // token mint (NATIVE_SOL for native SOL)
   symbol: string;
   name: string;
@@ -16,13 +17,24 @@ export interface Holding {
   valueUsd: number | null; // null => CoinGecko could not value it (e.g. look-alike token)
   reserveUsd: number | null; // total pool liquidity across pools
   exchangeDepthUsd?: number | null; // $ sellable within 2% on exchanges (CoinGecko tickers)
+  avgBuyUsd?: number | null; // average buy price from CoinGecko wallet PnL
+  risk?: TokenRisk | null; // from CoinGecko token info, for small tokens
   coingeckoId: string | null;
   isNative: boolean;
+  /** True when no daily history exists (e.g. native ETH), so it only counts toward today. */
+  historyUnknown?: boolean;
+}
+
+/** Safety signals for a small token, from CoinGecko token info. */
+export interface TokenRisk {
+  gtScore: number | null; // GeckoTerminal score, 0 to 100
+  flags: string[]; // plain-English warnings
 }
 
 /** SPL token transfer from /onchain/networks/solana/wallets/{a}/transfers. */
 export interface Transfer {
   wallet: string;
+  network?: string;
   txHash: string;
   timestamp: number; // unix seconds
   direction: "in" | "out";
@@ -36,6 +48,7 @@ export interface Transfer {
 /** Swap from /onchain/networks/solana/wallets/{a}/trades. */
 export interface Trade {
   wallet: string;
+  network?: string;
   txHash: string;
   timestamp: number;
   kind: "buy" | "sell";
@@ -75,12 +88,14 @@ export type Disclosure = "totals" | "itemised";
 
 export type Origin =
   | "bought" // swap into this token found in wallet trades
+  | "exchange" // transfer in from a verified exchange hot wallet (e.g. Binance, Coinbase)
   | "own_wallet" // transfer in from another wallet the holder proved they control
   | "declared" // transfer in from an address the holder labelled (self-declared, not verified)
   | "received" // transfer in from an unlinked, unlabelled address
   | "before_window"; // already held before the lookback window began
 
 export interface ProvenanceEvent {
+  network?: string;
   token: string;
   symbol: string;
   timestamp: number;
@@ -108,6 +123,7 @@ export interface SeasoningResult {
 export type AssetClassId = "cash" | "stocks" | "commodities" | "crypto" | "speculative" | "lookalike";
 
 export interface StatementHolding {
+  network?: string;
   symbol: string;
   name: string;
   label: string; // plain-English name, e.g. "Tesla shares, tokenized by xStocks"
@@ -118,6 +134,8 @@ export interface StatementHolding {
   valueUsd: number;
   realisableUsd: number;
   origins: ProvenanceShare[];
+  costBasisUsd: number | null; // amount held x average buy price, when the wallet bought it
+  risk: TokenRisk | null;
 }
 
 export interface ClassTotal {
@@ -170,10 +188,14 @@ export interface Statement {
   };
   holdings: StatementHolding[]; // empty when disclosure = totals
   classes: ClassTotal[]; // always shown, even for totals-only statements
+  /** Cost of today's holdings where the purchase price is known (CoinGecko wallet PnL). */
+  costBasis: { costUsd: number; valueUsd: number; coveredShare: number };
   notValued: { symbol: string; address: string; amount: number }[];
   lookalikes: { symbol: string; address: string; valueUsd: number }[];
   dust: { count: number; valueUsd: number };
   requirement: RequirementResult | null;
+  /** Language for a translated summary alongside the English one ("en" = English only). */
+  reviewerLanguage: "en" | "fr" | "de" | "es" | "it" | "nl" | "pt";
   /** SHA-256(salt ‖ sorted wallets); this goes on-chain instead of the addresses. */
   walletCommitment: { salt: string; hash: string };
   notes: string[];

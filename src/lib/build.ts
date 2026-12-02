@@ -6,6 +6,9 @@ import { buildStatement, walletCommitment, type ClassInfo } from "./engine/state
 import { DAY } from "./engine/seasoning";
 import { classify, type CoinMeta, type RwaRef } from "./assetClass";
 import { ruleById, type RequirementInput } from "./requirements";
+import { exchangeFor } from "./exchanges";
+import { isEvmAddress, networkName } from "./chains";
+import type { TokenPnl, TokenRisk } from "./types";
 import type { Disclosure, Holding, NativeDelta, Purpose, Trade, Transfer } from "./types";
 
 export interface BuildRequest {
@@ -16,6 +19,7 @@ export interface BuildRequest {
   seasoningDays: number;
   labels: Record<string, string>;
   requirement?: RequirementInput | null;
+  reviewerLanguage?: "en" | "fr" | "de" | "es" | "it" | "nl" | "pt";
 }
 
 /** Short, human wording for a data-source failure (never a raw JSON dump). */
@@ -53,6 +57,32 @@ export async function buildForWallets(req: BuildRequest, progress: Progress = ()
   const usdToFiat = await cg.usdTo(req.fiat);
 
   for (const w of req.wallets) {
+    if (isEvmAddress(w)) {
+      progress(`Reading Ethereum-style wallet ${w.slice(0, 6)}…${w.slice(-4)} across EVM networks`, ++step, total);
+      const short = `${w.slice(0, 6)}…`;
+      const bal = await cg.balances(w);
+      holdings.push(...bal);
+      const nets = [...new Set(bal.filter((b) => (b.valueUsd ?? 0) >= 1).map((b) => b.network ?? "eth"))];
+      const per = await Promise.all(
+        nets.map((n) =>
+          Promise.all([
+            settle(cg.transfers(w, req.seasoningDays, now, n), [] as Transfer[], (e) =>
+              notes.push(`Token transfers on ${networkName(n)} for ${short} could not be read (${friendly(e)}).`),
+            ),
+            settle(cg.trades(w, req.seasoningDays, now, n), [] as Trade[], (e) =>
+              notes.push(`Trades on ${networkName(n)} for ${short} could not be read (${friendly(e)}).`),
+            ),
+          ]),
+        ),
+      );
+      for (const [tr, td] of per) {
+        transfers.push(...tr);
+        trades.push(...td);
+      }
+      if (bal.some((b) => b.isNative && (b.valueUsd ?? 0) >= 1))
+        notes.push(`Native coins (like ETH) in ${short} have no daily history in CoinGecko's data yet, so they count toward today's value but not toward the held-every-day figure.`);
+      continue;
+    }
     progress(`Reading wallet ${w.slice(0, 4)}…${w.slice(-4)}: holdings, transfers and trades`, ++step, total);
     const short = `${w.slice(0, 4)}…`;
     const [bal, tr, td, native] = await Promise.all([
@@ -88,8 +118,36 @@ export async function buildForWallets(req: BuildRequest, progress: Progress = ()
   const depthById = new Map(listedIds.map((id, i) => [id, depths[i]]));
   for (const h of holdings) if (h.coingeckoId) h.exchangeDepthUsd = depthById.get(h.coingeckoId) ?? null;
 
+  // daily prices load in parallel with cost and safety lookups
+  const pricesPromise = cg.priceHistory(holdings, req.seasoningDays, now);
+  progress("Looking up what each holding cost and how safe small tokens are", step, total);
+  const WSOL = "So11111111111111111111111111111111111111112";
+  const [pnls, risks] = await Promise.all([
+    Promise.all(req.wallets.map((w) => settle(cg.pnl(w), [] as TokenPnl[], () => {}))),
+    Promise.all(
+      holdings
+        .filter((h) => !h.isNative && (h.valueUsd ?? 0) >= 1 && classify(h, h.coingeckoId ? metaById.get(h.coingeckoId) : undefined, rwas).cls === "speculative")
+        .map(async (h) => [h, await settle(cg.tokenInfo(h.address, h.network ?? "solana"), null, () => {})] as const),
+    ),
+  ]);
+  const pnlBy = new Map(pnls.flat().map((p) => [`${p.wallet}:${p.address}`, p]));
+  for (const h of holdings) {
+    const p = pnlBy.get(`${h.wallet}:${h.isNative ? WSOL : h.address}`) ?? pnlBy.get(`${h.wallet}:${h.address}`);
+    if (p && p.totalBuyCount > 0 && p.averageBuyPriceUsd > 0) h.avgBuyUsd = p.averageBuyPriceUsd;
+  }
+  for (const [h, info] of risks) {
+    if (!info) continue;
+    const flags: string[] = [];
+    // CoinGecko answers "yes", "no" or an authority address
+    const live = (v: unknown) => typeof v === "string" && v !== "" && v.toLowerCase() !== "no" && v.toLowerCase() !== "null";
+    if (live(info.mint_authority)) flags.push("Its issuer can still create more of it");
+    if (live(info.freeze_authority)) flags.push("Its issuer can freeze holders' balances");
+    if (typeof info.gt_score === "number" && info.gt_score < 30) flags.push("Low trust score on GeckoTerminal");
+    h.risk = { gtScore: typeof info.gt_score === "number" ? Math.round(info.gt_score) : null, flags } as TokenRisk;
+  }
+
   progress("Pricing every day of the period", ++step, total);
-  const prices = await cg.priceHistory(holdings, req.seasoningDays, now);
+  const prices = await pricesPromise;
 
   // requirement currency: the rule's own, or (for rental/custom) the statement currency
   let usdToRequirement = usdToFiat;
@@ -134,13 +192,15 @@ export async function buildForWallets(req: BuildRequest, progress: Progress = ()
     },
     requirement,
     usdToRequirement,
+    reviewerLanguage: req.reviewerLanguage ?? "en",
   });
 
   // senders the holder may want to name (e.g. their exchange account), largest first
   const own = new Set(req.wallets);
   const senders = new Map<string, number>();
   for (const t of transfers)
-    if (t.direction === "in" && !own.has(t.from) && !req.labels[t.from]) senders.set(t.from, (senders.get(t.from) ?? 0) + 1);
+    if (t.direction === "in" && !own.has(t.from) && !req.labels[t.from] && !exchangeFor(t.from))
+      senders.set(t.from, (senders.get(t.from) ?? 0) + 1);
 
   return {
     statement,

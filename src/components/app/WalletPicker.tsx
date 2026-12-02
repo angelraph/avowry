@@ -109,7 +109,7 @@ function WalletPicker({ onClose }: { onClose: () => void }) {
                       className="flex w-full items-center gap-3 rounded-2xl border border-rule px-3 py-2.5 text-left transition-colors hover:border-navy/40 hover:bg-cream/50"
                     >
                       <Avatar name={w.adapter.name} icon={w.adapter.icon} />
-                      <span className="flex-1 font-medium text-navy">{w.adapter.name}</span>
+                      <span className="flex-1 font-medium text-navy">{w.adapter.name === "Mobile Wallet Adapter" ? "Wallet on this phone" : w.adapter.name}</span>
                       <span className="rounded-full bg-seal-soft px-2.5 py-0.5 text-xs font-medium text-seal">{busy ? "Connecting…" : w.readyState === WalletReadyState.Loadable ? "Plug in" : "Installed"}</span>
                     </button>
                   </li>

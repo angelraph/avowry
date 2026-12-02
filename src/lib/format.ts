@@ -1,8 +1,8 @@
 import type { Origin, Statement } from "./types";
 
-export function money(amount: number, fiat: string, opts: { code?: boolean } = {}): string {
+export function money(amount: number, fiat: string, opts: { code?: boolean; locale?: string } = {}): string {
   try {
-    return new Intl.NumberFormat("en-GB", {
+    return new Intl.NumberFormat(opts.locale ?? "en-GB", {
       style: "currency",
       currency: fiat.toUpperCase(),
       currencyDisplay: opts.code ? "code" : "narrowSymbol",
@@ -25,6 +25,7 @@ export function day(ts: number): string {
 
 export const ORIGIN_LABEL: Record<Origin, string> = {
   bought: "Bought on a Solana exchange",
+  exchange: "Withdrawn from a known exchange",
   before_window: "Held before this period",
   own_wallet: "Moved from the holder's own wallet",
   declared: "Received from a source the holder named",
@@ -43,6 +44,7 @@ export function summarySentence(s: Statement, opts: { code?: boolean } = {}): st
   const total = s.totals.marketUsd || 1;
   const bought = s.provenance.shares.find((x) => x.origin === "bought")?.valueUsd ?? 0;
   const held = s.provenance.shares.find((x) => x.origin === "before_window")?.valueUsd ?? 0;
+  const fromExchange = s.provenance.shares.find((x) => x.origin === "exchange")?.valueUsd ?? 0;
   const parts = [
     `The holder controls ${w} worth ${m(s.totals.marketFiat, f)} today (about ${m(
       s.totals.realisableFiat,
@@ -54,8 +56,12 @@ export function summarySentence(s: Statement, opts: { code?: boolean } = {}): st
   if (!reqCoversFloor)
     parts.push(`At least ${m(s.seasoning.floorFiat, f)} was held every day for the last ${s.seasoning.days} days.`);
   if (s.totals.marketUsd > 0) {
-    const explained = Math.round(((bought + held) / total) * 100);
-    parts.push(`${explained}% of today's value was bought on-chain or held before this period.`);
+    const explained = Math.round(((bought + held + fromExchange) / total) * 100);
+    parts.push(
+      fromExchange > 0
+        ? `${explained}% of today's value was bought on-chain, withdrawn from a known exchange, or held before this period.`
+        : `${explained}% of today's value was bought on-chain or held before this period.`,
+    );
   }
   // ignore rounding-level amounts: under $10 or under 0.5% of the total
   const unnamed = s.provenance.unexplainedInflowsUsd;

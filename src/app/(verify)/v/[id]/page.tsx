@@ -1,4 +1,14 @@
+import type { Metadata } from "next";
 import { Verifier } from "@/components/Verifier";
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const { id } = await params;
+  return {
+    title: "Check an Avowry statement",
+    description: "See whether this proof-of-funds statement is genuine, what it shows, and ask the holder to confirm it live.",
+    openGraph: { title: "Avowry statement check", url: `/v/${id}` },
+  };
+}
 
 export default async function VerifyPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;

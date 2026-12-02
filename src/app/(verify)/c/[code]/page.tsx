@@ -5,6 +5,7 @@ import { useWallet } from "@solana/wallet-adapter-react";
 import { WalletButton } from "@/components/app/WalletPicker";
 import bs58 from "bs58";
 import { postJson } from "@/lib/client";
+import { connectEvm, signEvm } from "@/lib/evm-client";
 
 type Ch = { code: string; label: string; attestation: string; message: string; expiresAt: number; confirmation: unknown };
 
@@ -43,6 +44,22 @@ export default function ConfirmPage({ params }: { params: Promise<{ code: string
     }
   }
 
+  async function confirmEvm() {
+    if (!ch) return;
+    setBusy(true);
+    setErr(null);
+    try {
+      const addr = await connectEvm();
+      const sig = await signEvm(addr, ch.message);
+      await postJson(`/api/challenge/${code}`, { wallet: addr, signature: sig });
+      setDone(true);
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <div className="mx-auto max-w-lg px-5 py-12">
       <p className="text-sm font-medium uppercase tracking-[0.18em] text-seal">Live check</p>
@@ -68,6 +85,9 @@ export default function ConfirmPage({ params }: { params: Promise<{ code: string
           <pre className="whitespace-pre-wrap rounded-lg border border-rule bg-paper p-4 font-mono text-xs leading-relaxed">{ch.message}</pre>
           <div className="flex flex-wrap items-center gap-3">
             <WalletButton />
+            <button onClick={confirmEvm} disabled={busy} className="h-11 rounded-full border border-rule px-4 text-sm font-medium text-navy disabled:opacity-50">
+              Use an Ethereum wallet
+            </button>
             {publicKey && (
               <button onClick={confirm} disabled={busy} className="h-11 rounded-lg bg-seal px-5 font-medium text-white disabled:opacity-50">
                 {busy ? "Waiting for your wallet…" : "Sign to confirm"}

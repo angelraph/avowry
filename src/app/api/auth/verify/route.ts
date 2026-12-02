@@ -8,7 +8,7 @@ export async function POST(req: Request) {
       token: string;
       signature: string;
     };
-    return NextResponse.json({ proof: verifySignature(address, token, signature), address });
+    return NextResponse.json({ proof: await verifySignature(address, token, signature), address });
   } catch (e) {
     return NextResponse.json({ error: (e as Error).message }, { status: 401 });
   }

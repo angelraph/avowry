@@ -18,7 +18,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ code: s
     if (!c) throw new Error("This check has expired. Ask the reviewer for a new one.");
     if (c.confirmation) throw new Error("This check was already answered.");
     const { wallet, signature } = (await req.json()) as { wallet: string; signature: string };
-    if (!verifyWalletSignature(challengeMessage(c), wallet, signature))
+    if (!(await verifyWalletSignature(challengeMessage(c), wallet, signature)))
       throw new Error("That signature doesn't match the wallet.");
     c.confirmation = { wallet, signature, at: Math.floor(Date.now() / 1000) };
     await saveChallenge(c);

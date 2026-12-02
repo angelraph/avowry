@@ -14,18 +14,22 @@ A wallet screenshot proves nothing. A tax report answers a different question. S
 
 ## What Avowry does
 
-1. **Prove the wallets are yours.** Connect Phantom, Solflare or Backpack and sign one free message per wallet. Never a transaction.
+1. **Prove the wallets are yours.** Connect Phantom, Solflare, Backpack or any Solana wallet, and add Ethereum or Base wallets from MetaMask, Rabby or Coinbase Wallet. Sign one free message per wallet. Never a transaction.
 2. **Pick what it's for.** A UK or Schengen visa, a rental, or any amount you were asked to show.
 3. **Avowry reads the record**, in the reviewer's currency:
    * **Worth today**, priced by CoinGecko.
    * **If sold now**, using exchange order book depth and Solana pool liquidity, so a thin token isn't counted at its sticker price.
    * **Held every day**, the lowest end-of-day value over 28, 60 or 90 days, rebuilt from the wallet's transfer history.
-   * **Where it came from**: every deposit traced to a purchase, your own wallet, a source you name, or an unnamed address, each linked to its transaction.
-   * **In a banker's words**: cash equivalents, tokenized stocks and funds, gold, major crypto and speculative tokens. Look-alike scam tokens count as zero.
+   * **Where it came from**: every deposit traced to a purchase, a known exchange (Binance, Coinbase, OKX, Bybit, Kraken and others, by their public hot wallets), your own wallet, a source you name, or an unnamed address, each linked to its transaction.
+   * **What it cost**: where CoinGecko knows the average buy price, the statement shows what was paid against what it's worth now.
+   * **In a banker's words**: cash equivalents, tokenized stocks and funds, gold, major crypto and small, thinly traded tokens. Look-alike scam tokens count as zero.
+   * **Plain warnings**: small tokens get flagged when the on-chain facts call for it, such as a mint or freeze authority still switched on, or trading volume too thin to sell into.
    * **Visa check**: does it meet the official rule, and has it been held long enough? Every rule links to its government source.
+   * **In the reviewer's language**: the summary can be added in French, German, Spanish, Italian, Dutch or Portuguese. English stays the version that counts.
 4. **Avow it.** Type your name as it appears on your passport. Every wallet signs a declaration that quotes the statement's fingerprint.
 5. **Sealed on Solana.** The document's fingerprint and headline figures are recorded with the Solana Attestation Service. Avowry pays the fee. Your name and wallet addresses are never written on chain.
-6. **They check it.** The reviewer scans the QR code and drops the PDF on the check page. Change one character and it fails. They can also press **Ask the holder to confirm now**, and the holder signs from their phone. Their page turns green within seconds, verified in their own browser.
+6. **They check it.** The reviewer scans the QR code and drops the PDF on the check page. Change one character and it fails. They can also press **Ask the holder to confirm now**, and the holder signs from their phone. Their page turns green within seconds, verified in their own browser. A shared link shows a preview card with the headline figures, read straight from Solana.
+7. **Tell us how it went.** Holders can say whether the statement was accepted, and reviewers whether it helped. Answers are stored as they come in, and only totals are ever shown.
 
 ## Try it
 
@@ -50,6 +54,9 @@ CoinGecko data drives every figure. Without it there is no statement.
 | What a tokenized stock tracks ("Tesla shares, tokenized by xStocks") | `GET /rwas/list` |
 | Daily prices for listed coins | `GET /coins/{id}/market_chart/range` |
 | Daily prices for long tail tokens, from their deepest pool | `GET /onchain/networks/solana/tokens/{address}?include=top_pools` then `GET /onchain/networks/solana/pools/{pool}/ohlcv/day` |
+| What the holder paid (average buy price per token) | `GET /onchain/wallets/{address}/pnl` |
+| Mint and freeze authority, for the plain warnings | `GET /onchain/networks/solana/tokens/{address}/info` |
+| The same balances, transfers and trades for Ethereum, Base, Arbitrum, Optimism, Polygon, BNB Chain and Avalanche wallets | the same wallet endpoints with the EVM network |
 | Conversion into the reviewer's currency | `GET /simple/price` |
 | Live prices on the landing page and the reviewer's live re-check | `GET /simple/price`, `GET /onchain/wallets/{address}/balances` |
 
@@ -66,7 +73,8 @@ The builder has a **Show the CoinGecko calls behind this** toggle that lists eve
 * **Live confirmation:** the holder signs a short challenge, and the reviewer's browser checks the signature itself (`src/lib/challenge.ts`).
 * **Withdrawal:** closes the attestation, and the rent comes back.
 * **Mainnet and devnet:** a switch in the app chooses where new statements are recorded. Mainnet is for real statements, devnet is free for testing. The same credential and schema addresses exist on both, and the check page finds a statement on either network by itself.
-* **Wallets:** Phantom, Solflare, Backpack, Coinbase Wallet, Trust, Ledger and any other Wallet Standard wallet. Installed wallets are marked as installed, and on a phone the picker opens Avowry inside the Phantom or Solflare app.
+* **Wallets:** Phantom, Solflare, Backpack, Coinbase Wallet, Trust, Ledger and any other Wallet Standard wallet. Installed wallets are marked as installed. On Android, Solana Mobile Wallet Adapter shows up as "Wallet on this phone" (Seeker included), and on other phones the picker opens Avowry inside the Phantom or Solflare app.
+* **Ethereum and Base wallets:** proven with `personal_sign` and checked with viem. Solana stays the place where every statement is recorded and checked. Native ETH counts towards today's value only, because its daily history isn't rebuilt.
 * **Native SOL history:** read through the Helius enhanced transactions API when a Helius RPC URL is set (100 transactions per call), with plain Solana RPC as the fallback.
 
 ## Safe and private by design

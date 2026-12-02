@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useWallet } from "@solana/wallet-adapter-react";
 import { WalletButton } from "@/components/app/WalletPicker";
 import bs58 from "bs58";
@@ -15,6 +15,9 @@ import type { Declaration, Purpose } from "@/lib/types";
 import { saveStatement, markWithdrawn } from "@/lib/saved";
 import { useNetwork, NETWORK_LABEL } from "@/components/app/network";
 import { money } from "@/lib/format";
+import { LANGS, type Lang } from "@/lib/i18n";
+import { connectEvm, signEvm } from "@/lib/evm-client";
+import { isEvmAddress } from "@/lib/chains";
 
 type Proven = { address: string; proof: string };
 type Issued = { attestation: string; signature: string; verifyUrl: string; cluster: string; documentHash: string };
@@ -35,6 +38,13 @@ export default function BuildPage() {
   const [requirement, setRequirement] = useState<RequirementInput | null>({ ruleId: "uk-student-london", months: 9, currency: "gbp" });
   const [disclosure, setDisclosure] = useState<"totals" | "itemised">("itemised");
   const [days, setDays] = useState<28 | 60 | 90>(28);
+  const [lang, setLang] = useState<Lang>("en");
+  // suggest the reviewer's language from the visa they picked
+  const pickRequirement = (r: RequirementInput | null) => {
+    setRequirement(r);
+    const hint: Record<string, Lang> = { "schengen-fr": "fr", "schengen-de": "de", "schengen-es": "es", "schengen-it": "it", "schengen-nl": "nl", "schengen-pt": "pt", "schengen-be": "fr" };
+    if (r && hint[r.ruleId]) setLang(hint[r.ruleId]);
+  };
   const [labels, setLabels] = useState<Record<string, string>>({});
   const [built, setBuilt] = useState<BuiltStatement | null>(null);
   const [name, setName] = useState("");
@@ -79,6 +89,24 @@ export default function BuildPage() {
       resetAfterBuild();
     });
 
+  const proveEvm = () =>
+    run("Waiting for your Ethereum wallet…", async () => {
+      const addr = await connectEvm();
+      const c = await postJson<{ message: string; token: string }>("/api/auth/challenge", { address: addr });
+      const sig = await signEvm(addr, c.message);
+      const v = await postJson<{ proof: string }>("/api/auth/verify", { address: addr, token: c.token, signature: sig });
+      setProven((p) => [...p.filter((x) => x.address !== addr), { address: addr, proof: v.proof }]);
+      setBuilt(null);
+      resetAfterBuild();
+    });
+
+  const avowEvm = (addr: string) =>
+    run("Waiting for your Ethereum wallet to sign the declaration…", async () => {
+      if (!message) return;
+      const sig = await signEvm(addr, message);
+      setSigs((s) => ({ ...s, [addr]: sig }));
+    });
+
   const body = () => ({
     fiat,
     purpose: purposeOf(requirement),
@@ -86,6 +114,7 @@ export default function BuildPage() {
     seasoningDays: days,
     labels: Object.fromEntries(Object.entries(labels).filter(([, v]) => v.trim())),
     requirement: requirement ? { ...requirement, currency: requirement.currency ?? fiat } : null,
+    reviewerLanguage: lang,
   });
 
   const onProgress = (step: string, done: number, total: number) => setProgress({ step, pct: Math.round((done / total) * 100) });
@@ -116,10 +145,7 @@ export default function BuildPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const message = useMemo(
-    () => (built && !built.preview && cleanName(name) ? declarationMessage(name, built.hash, built.statement.wallets) : null),
-    [built, name],
-  );
+  const message = built && !built.preview && cleanName(name) ? declarationMessage(name, built.hash, built.statement.wallets) : null;
 
   const avow = () =>
     run("Waiting for your wallet to sign the declaration…", async () => {
@@ -215,6 +241,9 @@ export default function BuildPage() {
               Prove {short(current)} (free signature)
             </button>
           )}
+          <button onClick={proveEvm} disabled={!!busy} className="h-11 rounded-full border border-rule bg-white px-4 text-sm font-medium text-navy hover:border-navy/40 disabled:opacity-50">
+            + Add an Ethereum or Base wallet
+          </button>
         </div>
         {proven.length > 0 ? (
           <ul className="mt-4 space-y-2 text-sm">
@@ -251,8 +280,8 @@ export default function BuildPage() {
       </Step>
 
       <Step n={2} title="What is the statement for?" done={!!built && !built.preview}>
-        <RequirementPicker value={requirement} onChange={setRequirement} fiat={fiat} />
-        <div className="mt-5 grid gap-4 sm:grid-cols-3">
+        <RequirementPicker value={requirement} onChange={pickRequirement} fiat={fiat} />
+        <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Field label="Show amounts in">
             <select
               value={fiat}
@@ -274,6 +303,15 @@ export default function BuildPage() {
               <option value={28}>28 days (most visas)</option>
               <option value={60}>60 days</option>
               <option value={90}>90 days (banks, loans)</option>
+            </select>
+          </Field>
+          <Field label="Reviewer's language">
+            <select value={lang} onChange={(e) => setLang(e.target.value as Lang)} className="input">
+              {LANGS.map((l) => (
+                <option key={l.code} value={l.code}>
+                  {l.code === "en" ? "English only" : `English and ${l.name}`}
+                </option>
+              ))}
             </select>
           </Field>
           <Field label="Detail shown">
@@ -377,7 +415,19 @@ export default function BuildPage() {
                         </li>
                       ))}
                     </ul>
-                    {!allSigned && (
+                    {built.statement.wallets
+                      .filter((w) => isEvmAddress(w) && !sigs[w])
+                      .map((w) => (
+                        <button
+                          key={w}
+                          onClick={() => avowEvm(w)}
+                          disabled={!!busy}
+                          className="mr-2 mt-4 rounded-lg border border-ink px-5 py-3 font-medium disabled:opacity-40"
+                        >
+                          Sign with Ethereum wallet {short(w)}
+                        </button>
+                      ))}
+                    {!allSigned && built.statement.wallets.some((w) => !isEvmAddress(w) && !sigs[w]) && (
                       <button
                         onClick={avow}
                         disabled={!!busy || !current || !built.statement.wallets.includes(current) || !!sigs[current ?? ""]}

@@ -27,6 +27,10 @@ export const FAQ_GROUPS: { title: string; items: FaqItem[] }[] = [
         q: "Do I need to be technical?",
         a: "No. If you can connect a wallet like Phantom or Solflare and tap Sign, you can make a statement in about two minutes. The person checking it doesn't need to know anything about crypto at all.",
       },
+      {
+        q: "Which wallets can I use?",
+        a: "Any Solana wallet: Phantom, Solflare, Backpack, Coinbase Wallet, Trust, Ledger and more. On an Android phone, including the Solana Seeker, your phone's own wallet works too. You can also add Ethereum and Base wallets from MetaMask, Rabby or Coinbase Wallet to the same statement. The statement itself is always recorded on Solana.",
+      },
     ],
   },
   {
@@ -68,6 +72,14 @@ export const FAQ_GROUPS: { title: string; items: FaqItem[] }[] = [
       {
         q: "Why is one of my tokens counted as zero?",
         a: "Usually because it's a look-alike: a token using a famous name like BTC or USDC that isn't the real thing. Scammers airdrop these to make wallets look richer. We also count tokens with no market price as zero rather than guessing.",
+      },
+      {
+        q: "Where does “bought for” come from?",
+        a: "From CoinGecko's record of the average price this wallet paid for each token. It only appears where that price is known, and the statement says what share of the total it covers. Tokens that arrived as transfers have no purchase price, so we leave them out rather than guess.",
+      },
+      {
+        q: "Can the reviewer read it in their own language?",
+        a: "Yes. You can add the summary in French, German, Spanish, Italian, Dutch or Portuguese, and the reviewer can switch languages on the check page. The English text stays the version that counts.",
       },
       {
         q: "Do you check every visa in the world?",

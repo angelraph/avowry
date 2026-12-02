@@ -4,6 +4,8 @@
 import nacl from "tweetnacl";
 import bs58 from "bs58";
 import { PublicKey } from "@solana/web3.js";
+import { verifyMessage } from "viem";
+import { isEvmAddress } from "./chains";
 import { statementHash, walletCommitment } from "./engine/statement";
 import type { Declaration, SealedDocument, Statement } from "./types";
 
@@ -26,9 +28,12 @@ export function declarationMessage(name: string, statementHashHex: string, walle
   ].join("\n");
 }
 
-export function verifyWalletSignature(message: string, wallet: string, signatureB58: string): boolean {
+/** Checks a Solana (ed25519, base58) or Ethereum (personal_sign, hex) signature over a message. */
+export async function verifyWalletSignature(message: string, wallet: string, signature: string): Promise<boolean> {
   try {
-    return nacl.sign.detached.verify(new TextEncoder().encode(message), bs58.decode(signatureB58), new PublicKey(wallet).toBytes());
+    if (isEvmAddress(wallet))
+      return await verifyMessage({ address: wallet as `0x${string}`, message, signature: signature as `0x${string}` });
+    return nacl.sign.detached.verify(new TextEncoder().encode(message), bs58.decode(signature), new PublicKey(wallet).toBytes());
   } catch {
     return false;
   }
@@ -50,7 +55,7 @@ export async function checkDeclaration(statement: Statement, d: Declaration): Pr
   const signedBy: string[] = [];
   for (const s of d.signatures) {
     if (!statement.wallets.includes(s.wallet)) problems.push(`A signature came from a wallet not in the statement.`);
-    else if (!verifyWalletSignature(d.message, s.wallet, s.signature)) problems.push(`The signature for ${s.wallet.slice(0, 4)}… is not valid.`);
+    else if (!(await verifyWalletSignature(d.message, s.wallet, s.signature))) problems.push(`The signature for ${s.wallet.slice(0, 4)}… is not valid.`);
     else signedBy.push(s.wallet);
   }
   const missing = statement.wallets.filter((w) => !signedBy.includes(w));

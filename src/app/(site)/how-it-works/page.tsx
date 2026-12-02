@@ -8,7 +8,7 @@ const STEPS = [
   {
     n: "01",
     title: "Prove the wallets are yours",
-    body: "Connect Phantom, Solflare or Backpack and sign one short message per wallet. A signed message proves you hold the keys. It can't send tokens or approve anything, and it costs nothing.",
+    body: "Connect any Solana wallet, plus Ethereum or Base wallets if you hold there too, and sign one short message per wallet. A signed message proves you hold the keys. It can't send tokens or approve anything, and it costs nothing.",
     detail: "Ownership is checked with the wallet's own ed25519 signature, the same way Solana checks every transaction.",
   },
   {

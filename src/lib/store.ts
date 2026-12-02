@@ -1,0 +1,45 @@
+// Tiny key-value helper: Upstash Redis REST when configured (Vercel KV names too), memory otherwise.
+
+const URL_ = process.env.UPSTASH_REDIS_REST_URL ?? process.env.KV_REST_API_URL;
+const TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN ?? process.env.KV_REST_API_TOKEN;
+const mem = ((globalThis as { __avowryStore?: Map<string, string[] | number> }).__avowryStore ??= new Map());
+
+export const hasRedis = () => !!(URL_ && TOKEN);
+
+export async function redis(cmd: (string | number)[]): Promise<unknown> {
+  const res = await fetch(URL_!, {
+    method: "POST",
+    headers: { authorization: `Bearer ${TOKEN}`, "content-type": "application/json" },
+    body: JSON.stringify(cmd),
+    cache: "no-store",
+  });
+  if (!res.ok) throw new Error(`Store error ${res.status}`);
+  return ((await res.json()) as { result: unknown }).result;
+}
+
+export async function pushJson(key: string, value: unknown, max = 2000): Promise<void> {
+  const v = JSON.stringify(value);
+  if (hasRedis()) {
+    await redis(["LPUSH", key, v]);
+    await redis(["LTRIM", key, 0, max - 1]);
+    return;
+  }
+  const list = (mem.get(key) as string[] | undefined) ?? [];
+  mem.set(key, [v, ...list].slice(0, max));
+}
+
+export async function incr(key: string): Promise<number> {
+  if (hasRedis()) return Number(await redis(["INCR", key]));
+  const n = ((mem.get(key) as number | undefined) ?? 0) + 1;
+  mem.set(key, n);
+  return n;
+}
+
+export async function getNumbers(keys: string[]): Promise<Record<string, number>> {
+  if (!keys.length) return {};
+  if (hasRedis()) {
+    const vals = (await redis(["MGET", ...keys])) as (string | null)[];
+    return Object.fromEntries(keys.map((k, i) => [k, Number(vals[i] ?? 0)]));
+  }
+  return Object.fromEntries(keys.map((k) => [k, Number((mem.get(k) as number | undefined) ?? 0)]));
+}

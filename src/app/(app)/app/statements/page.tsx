@@ -9,6 +9,7 @@ import { forget, markWithdrawn, useNowSeconds, useSaved, type SavedStatement } f
 import { makeStatementPdf } from "@/lib/pdf";
 import { postJson } from "@/lib/client";
 import { summarySentence, day, short } from "@/lib/format";
+import { Feedback } from "@/components/Feedback";
 
 export default function StatementsPage() {
   const { publicKey, signMessage } = useWallet();
@@ -129,6 +130,20 @@ export default function StatementsPage() {
                       Remove from list
                     </button>
                   )}
+                </div>
+                <div className="mt-4 border-t border-rule pt-4">
+                  <Feedback
+                    compact
+                    role="holder"
+                    attestation={s.attestation}
+                    purpose={s.doc.statement.requirement?.ruleId ?? s.doc.statement.purpose}
+                    question="Did the person you sent it to accept it?"
+                    options={[
+                      { value: "accepted", label: "Yes, accepted" },
+                      { value: "waiting", label: "Still waiting" },
+                      { value: "rejected", label: "Turned down" },
+                    ]}
+                  />
                 </div>
               </article>
             );

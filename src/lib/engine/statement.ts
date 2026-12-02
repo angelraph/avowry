@@ -53,6 +53,7 @@ export interface BuildInput {
   /** Asset class for each holding; defaults to listed = crypto, unlisted = speculative. */
   classify?: (h: Holding) => ClassInfo;
   requirement?: RequirementInput | null;
+  reviewerLanguage?: "en" | "fr" | "de" | "es" | "it" | "nl" | "pt";
   /** Units of the requirement's currency per US dollar. */
   usdToRequirement?: number;
 }
@@ -129,6 +130,7 @@ export function buildStatement(input: BuildInput): Statement {
     }
     allEvents.push(...p.events);
     rows.push({
+      network: h.network ?? "solana",
       symbol: h.symbol,
       name: h.name,
       label: ci.label,
@@ -139,6 +141,8 @@ export function buildStatement(input: BuildInput): Statement {
       valueUsd: round2(h.valueUsd!),
       realisableUsd: round2(r),
       origins: significant(mergeShares(p.shares)).map((s) => ({ ...s, valueUsd: round2(s.valueUsd) })),
+      costBasisUsd: h.avgBuyUsd ? round2(h.avgBuyUsd * h.amount) : null,
+      risk: h.risk ?? null,
     });
   }
   rows.sort((a, b) => b.valueUsd - a.valueUsd);
@@ -152,6 +156,15 @@ export function buildStatement(input: BuildInput): Statement {
     return { cls: c, valueUsd: round2(t.valueUsd), realisableUsd: round2(t.realisableUsd) };
   });
   if (lookalikes.length) classes.push({ cls: "lookalike", valueUsd: 0, realisableUsd: 0 });
+
+  // cost basis of today's holdings where the wallet's average buy price is known
+  let costUsd = 0;
+  let coveredValue = 0;
+  for (const h of counted) {
+    if (!h.avgBuyUsd || h.avgBuyUsd <= 0) continue;
+    costUsd += h.avgBuyUsd * h.amount;
+    coveredValue += h.valueUsd!;
+  }
 
   let requirement: RequirementResult | null = null;
   if (input.requirement) {
@@ -194,10 +207,12 @@ export function buildStatement(input: BuildInput): Statement {
     },
     holdings: disclosure === "itemised" ? rows : [],
     classes,
+    costBasis: { costUsd: round2(costUsd), valueUsd: round2(coveredValue), coveredShare: marketUsd > 0 ? round2(coveredValue / marketUsd) : 0 },
     notValued,
     lookalikes: lookalikes.map((h) => ({ symbol: h.symbol, address: h.address, valueUsd: round2(h.valueUsd!) })),
     dust: { count: dust.count, valueUsd: round2(dust.valueUsd) },
     requirement,
+    reviewerLanguage: input.reviewerLanguage ?? "en",
     walletCommitment: input.walletCommitment,
     notes,
     method: METHOD,

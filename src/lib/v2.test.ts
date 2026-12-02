@@ -121,3 +121,95 @@ describe("wallet commitment", () => {
     expect(a).not.toBe(await walletCommitment(["A", "B"], "salt2"));
   });
 });
+
+describe("exchange deposits and cost basis", () => {
+  it("labels a deposit from a verified exchange wallet", async () => {
+    const { traceHolding } = await import("./engine/provenance");
+    const coinbase = "H8sMJSCQxfKiFTCfDR3DUMLPwcRbM61LGFJ8N4dK3WjS";
+    const p = traceHolding({
+      holding: h({ wallet: "W", address: "USDC", symbol: "USDC", amount: 100, priceUsd: 1, valueUsd: 100, coingeckoId: "usd-coin" }),
+      transfers: [{ wallet: "W", txHash: "t", timestamp: 1, direction: "in", token: "USDC", amount: 100, from: coinbase, to: "W", symbol: "USDC" }],
+      trades: [],
+      nativeDeltas: [],
+      ownWallets: ["W"],
+      labels: { [coinbase]: "something the holder typed" },
+      prices: new Map(),
+    });
+    expect(p.shares).toEqual([{ origin: "exchange", valueUsd: 100 }]);
+    expect(p.events[0].label).toBe("Coinbase");
+  });
+
+  it("works out cost basis from the average buy price", async () => {
+    const { buildStatement } = await import("./engine/statement");
+    const s = buildStatement({
+      wallets: ["W"],
+      holdings: [h({ amount: 10, priceUsd: 50, valueUsd: 500, avgBuyUsd: 40, coingeckoId: "x" }), h({ address: "B", amount: 1, valueUsd: 500, coingeckoId: "y" })],
+      transfers: [],
+      trades: [],
+      nativeDeltas: [],
+      prices: new Map(),
+      usdToFiat: 1,
+      fiat: "usd",
+      purpose: "other",
+      disclosure: "itemised",
+      seasoningDays: 28,
+      labels: {},
+      notes: [],
+      now: 1796126400,
+      walletCommitment: { salt: "s", hash: "h" },
+    });
+    expect(s.costBasis).toEqual({ costUsd: 400, valueUsd: 500, coveredShare: 0.5 });
+    expect(s.holdings.find((x) => x.address === "A")?.costBasisUsd).toBe(400);
+  });
+});
+
+describe("reviewer-language summaries", () => {
+  it("writes the French summary with French money formatting", async () => {
+    const { buildStatement } = await import("./engine/statement");
+    const { translatedSummary } = await import("./i18n");
+    const s = buildStatement({
+      wallets: ["W"],
+      holdings: [h({ amount: 2000, priceUsd: 1, valueUsd: 2000, coingeckoId: "usd-coin" })],
+      transfers: [],
+      trades: [],
+      nativeDeltas: [],
+      prices: new Map(),
+      usdToFiat: 0.92,
+      fiat: "eur",
+      purpose: "visa",
+      disclosure: "totals",
+      seasoningDays: 28,
+      labels: {},
+      notes: [],
+      now: 1796126400,
+      walletCommitment: { salt: "s", hash: "h" },
+      requirement: { ruleId: "schengen-fr", days: 10, accommodation: "hotel" },
+      usdToRequirement: 0.92,
+      reviewerLanguage: "fr",
+    });
+    const t = translatedSummary(s, "fr")!;
+    expect(s.reviewerLanguage).toBe("fr");
+    expect(t.title).toBe("Résumé en français");
+    expect(t.text).toContain("Satisfait à l'exigence de ressources");
+    expect(t.text).toMatch(/650\s?€/);
+    expect(translatedSummary(s, "en")).toBeNull();
+  });
+});
+
+describe("ethereum wallets", () => {
+  it("verifies a real personal_sign signature and rejects a forged one", async () => {
+    const { privateKeyToAccount, generatePrivateKey } = await import("viem/accounts");
+    const { verifyWalletSignature } = await import("./declaration");
+    const acct = privateKeyToAccount(generatePrivateKey());
+    const msg = "Avowry declaration test";
+    const sig = await acct.signMessage({ message: msg });
+    expect(await verifyWalletSignature(msg, acct.address.toLowerCase(), sig)).toBe(true);
+    expect(await verifyWalletSignature("something else", acct.address.toLowerCase(), sig)).toBe(false);
+  });
+  it("normalises EVM addresses and keeps Solana ones as they are", async () => {
+    const { normalizeWallet, txUrl } = await import("./chains");
+    expect(normalizeWallet("0xAbCdEf0000000000000000000000000000000001")).toBe("0xabcdef0000000000000000000000000000000001");
+    expect(normalizeWallet("E9LBfA9FkqXnNF86WqN4fQJmDNUEevJruvGUJ1tPDA8E")).toBe("E9LBfA9FkqXnNF86WqN4fQJmDNUEevJruvGUJ1tPDA8E");
+    expect(txUrl("base", "0x1")).toBe("https://basescan.org/tx/0x1");
+  });
+});

@@ -1,6 +1,7 @@
 // Server-only CoinGecko Pro API client. Never import this from a client component:
 // the API key must stay on the server (a leaked key disqualifies the entry).
 import { dayStart, DAY } from "./engine/seasoning";
+import { EVM_NETWORKS, isEvmAddress } from "./chains";
 import { NATIVE_SOL, WRAPPED_SOL, type Holding, type PriceHistory, type TokenPnl, type Trade, type Transfer } from "./types";
 
 const BASE = process.env.COINGECKO_BASE_URL ?? "https://pro-api.coingecko.com/api/v3";
@@ -71,6 +72,7 @@ export class CoinGecko {
       data: {
         attributes: {
           balances: {
+            network: string;
             address: string;
             token_type: string;
             name: string;
@@ -86,12 +88,15 @@ export class CoinGecko {
         };
       };
     };
-    const r = await this.get<R>(`/onchain/wallets/${wallet}/balances`, { networks: "solana", per_page: 50 });
+    const evm = isEvmAddress(wallet);
+    const networks = evm ? EVM_NETWORKS.map((n) => n.id).join(",") : "solana";
+    const r = await this.get<R>(`/onchain/wallets/${wallet}/balances`, { networks, per_page: 50 });
     return r.data.attributes.balances.map((b) => {
       const amount = b.balance !== null ? Number(b.balance) : Number(b.balance_raw) / 10 ** b.decimals;
       return {
         wallet,
-        address: b.address,
+        network: b.network ?? (evm ? "eth" : "solana"),
+        address: evm ? b.address.toLowerCase() : b.address,
         symbol: b.symbol ?? "?",
         name: b.name ?? b.symbol ?? "Unknown token",
         decimals: b.decimals,
@@ -101,12 +106,14 @@ export class CoinGecko {
         reserveUsd: num(b.total_reserve_in_usd),
         coingeckoId: b.coingecko_coin_id,
         isNative: b.token_type === "native" || b.address === NATIVE_SOL,
+        historyUnknown: evm && b.token_type === "native",
       };
     });
   }
 
   /** SPL transfers over the last `days`, in 30-day windows (the endpoint maximum). */
-  async transfers(wallet: string, days: number, now: number): Promise<Transfer[]> {
+  async transfers(wallet: string, days: number, now: number, network = "solana"): Promise<Transfer[]> {
+    const lc = (a: string) => (network === "solana" ? a : (a ?? "").toLowerCase());
     type R = {
       data: {
         attributes: {
@@ -128,7 +135,7 @@ export class CoinGecko {
     for (const [from, to] of windows(days, now)) {
       let cursor: string | undefined;
       for (let page = 0; page < 20; page++) {
-        const r = await this.get<R>(`/onchain/networks/solana/wallets/${wallet}/transfers`, {
+        const r = await this.get<R>(`/onchain/networks/${network}/wallets/${wallet}/transfers`, {
           from,
           to,
           per_page: 300,
@@ -137,13 +144,14 @@ export class CoinGecko {
         for (const { attributes: a } of r.data) {
           out.push({
             wallet,
+            network,
             txHash: a.tx_hash,
             timestamp: Date.parse(a.block_timestamp) / 1000,
             direction: a.direction,
-            token: a.token_address,
+            token: lc(a.token_address),
             amount: a.amount !== null ? Number(a.amount) : Number(a.amount_raw) / 10 ** a.decimals,
-            from: a.from_address,
-            to: a.to_address,
+            from: lc(a.from_address),
+            to: lc(a.to_address),
             symbol: a.symbol ?? "?",
           });
         }
@@ -154,7 +162,8 @@ export class CoinGecko {
     return dedupe(out, (t) => `${t.txHash}:${t.token}:${t.direction}:${t.amount}`);
   }
 
-  async trades(wallet: string, days: number, now: number): Promise<Trade[]> {
+  async trades(wallet: string, days: number, now: number, network = "solana"): Promise<Trade[]> {
+    const lc = (a: string) => (network === "solana" ? a : (a ?? "").toLowerCase());
     type R = {
       data: {
         attributes: {
@@ -175,7 +184,7 @@ export class CoinGecko {
     for (const [from, to] of windows(days, now)) {
       let cursor: string | undefined;
       for (let page = 0; page < 20; page++) {
-        const r = await this.get<R>(`/onchain/networks/solana/wallets/${wallet}/trades`, {
+        const r = await this.get<R>(`/onchain/networks/${network}/wallets/${wallet}/trades`, {
           from,
           to,
           per_page: 300,
@@ -184,11 +193,12 @@ export class CoinGecko {
         for (const { attributes: a } of r.data) {
           out.push({
             wallet,
+            network,
             txHash: a.tx_hash,
             timestamp: Date.parse(a.block_timestamp) / 1000,
             kind: a.kind,
-            fromToken: a.from_token_address,
-            toToken: a.to_token_address,
+            fromToken: lc(a.from_token_address),
+            toToken: lc(a.to_token_address),
             fromAmount: Number(a.from_token_amount),
             toAmount: Number(a.to_token_amount),
             volumeUsd: Number(a.volume_in_usd),
@@ -217,10 +227,11 @@ export class CoinGecko {
         };
       };
     };
-    const r = await this.get<R>(`/onchain/wallets/${wallet}/pnl`, { networks: "solana", per_page: 300 });
+    const networks = isEvmAddress(wallet) ? EVM_NETWORKS.map((n) => n.id).join(",") : "solana";
+    const r = await this.get<R>(`/onchain/wallets/${wallet}/pnl`, { networks, per_page: 300 });
     return r.data.attributes.token_stats.map((t) => ({
       wallet,
-      address: t.address,
+      address: isEvmAddress(t.address) ? t.address.toLowerCase() : t.address,
       symbol: t.symbol,
       totalBuyUsd: Number(t.total_buy_usd),
       totalBuyCount: t.total_buy_count,
@@ -261,7 +272,8 @@ export class CoinGecko {
         // dust under $1 cannot move any figure, so skip its history
         .filter((h) => h.valueUsd !== null && h.valueUsd >= 1)
         .map(async (h) => {
-          const key = h.isNative ? WRAPPED_SOL : h.address;
+          const net = h.network ?? "solana";
+          const key = h.isNative && net === "solana" ? WRAPPED_SOL : h.address;
           if (seen.has(key)) return;
           seen.add(key);
           const series = new Map<number, number>();
@@ -275,10 +287,10 @@ export class CoinGecko {
               }, TTL.price);
               for (const [ms, p] of r.prices) series.set(dayStart(ms / 1000), p);
             } else {
-              const pool = await this.topPool(key);
+              const pool = await this.topPool(key, net);
               if (pool) {
                 const r = await this.get<{ data: { attributes: { ohlcv_list: number[][] } } }>(
-                  `/onchain/networks/solana/pools/${pool}/ohlcv/day`,
+                  `/onchain/networks/${net}/pools/${pool}/ohlcv/day`,
                   { limit: days + 5, currency: "usd", token: key },
                   TTL.price,
                 );
@@ -294,11 +306,11 @@ export class CoinGecko {
     return out;
   }
 
-  async topPool(token: string): Promise<string | null> {
+  async topPool(token: string, network = "solana"): Promise<string | null> {
     type R = {
       included?: { type: string; attributes: { address: string; reserve_in_usd: string } }[];
     };
-    const r = await this.get<R>(`/onchain/networks/solana/tokens/${token}`, { include: "top_pools" }, TTL.meta);
+    const r = await this.get<R>(`/onchain/networks/${network}/tokens/${token}`, { include: "top_pools" }, TTL.meta);
     const pools = (r.included ?? []).filter((i) => i.type === "pool");
     pools.sort((a, b) => Number(b.attributes.reserve_in_usd) - Number(a.attributes.reserve_in_usd));
     return pools[0]?.attributes.address ?? null;
@@ -336,7 +348,7 @@ export class CoinGecko {
     return r.map((x) => ({ id: x.id, symbol: x.symbol, name: x.name, assetType: x.asset_type }));
   }
 
-  async tokenInfo(token: string) {
+  async tokenInfo(token: string, network = "solana") {
     type R = {
       data: {
         attributes: {
@@ -350,7 +362,7 @@ export class CoinGecko {
         };
       };
     };
-    return (await this.get<R>(`/onchain/networks/solana/tokens/${token}/info`, {}, TTL.meta)).data.attributes;
+    return (await this.get<R>(`/onchain/networks/${network}/tokens/${token}/info`, {}, TTL.meta)).data.attributes;
   }
 }
 

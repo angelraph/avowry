@@ -1,4 +1,5 @@
 import { priceOn, dayStart } from "./seasoning";
+import { exchangeFor } from "../exchanges";
 import {
   NATIVE_SOL,
   WRAPPED_SOL,
@@ -57,6 +58,7 @@ export function traceHolding(input: {
     if (trade) {
       usedTrades.add(txHash);
       return {
+        network: h.network ?? "solana",
         token: h.address,
         symbol: h.symbol,
         timestamp,
@@ -69,10 +71,13 @@ export function traceHolding(input: {
       };
     }
     const p = priceOn(prices, h.address, dayStart(timestamp));
-    const label = sender ? labels[sender] ?? null : null;
+    const ex = exchangeFor(sender);
+    // a verified exchange label beats anything the holder typed
+    const label = ex ? ex.exchange : sender ? (labels[sender] ?? null) : null;
     const origin: ProvenanceEvent["origin"] =
-      sender && own.has(sender) ? "own_wallet" : label ? "declared" : "received";
+      sender && own.has(sender) ? "own_wallet" : ex ? "exchange" : label ? "declared" : "received";
     return {
+      network: h.network ?? "solana",
       token: h.address,
       symbol: h.symbol,
       timestamp,
@@ -100,6 +105,7 @@ export function traceHolding(input: {
   for (const t of buys) {
     if (usedTrades.has(t.txHash)) continue;
     events.push({
+      network: h.network ?? "solana",
       token: h.address,
       symbol: h.symbol,
       timestamp: t.timestamp,
@@ -137,6 +143,6 @@ export function traceHolding(input: {
 export function mergeShares(all: ProvenanceShare[]): ProvenanceShare[] {
   const m = new Map<Origin, number>();
   for (const s of all) m.set(s.origin, (m.get(s.origin) ?? 0) + s.valueUsd);
-  const order: Origin[] = ["bought", "before_window", "own_wallet", "declared", "received"];
+  const order: Origin[] = ["bought", "exchange", "before_window", "own_wallet", "declared", "received"];
   return order.filter((o) => m.has(o)).map((o) => ({ origin: o, valueUsd: m.get(o)! }));
 }

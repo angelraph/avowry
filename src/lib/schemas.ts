@@ -21,6 +21,7 @@ export const BuildBody = z.object({
   seasoningDays: z.union([z.literal(28), z.literal(60), z.literal(90)]),
   labels: z.record(z.string(), z.string().max(60)).default({}),
   requirement: RequirementSchema,
+  reviewerLanguage: z.enum(["en", "fr", "de", "es", "it", "nl", "pt"]).default("en"),
 });
 
 /** Public sample wallets for judge mode (picked from the Builder Kit's real wallets). */

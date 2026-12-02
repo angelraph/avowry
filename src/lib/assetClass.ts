@@ -9,7 +9,7 @@ export const CLASS_LABEL: Record<AssetClass, string> = {
   stocks: "Tokenized stocks and funds",
   commodities: "Tokenized gold and commodities",
   crypto: "Major crypto",
-  speculative: "Small and speculative tokens",
+  speculative: "Small, thinly traded tokens",
   lookalike: "Look-alike tokens (counted as 0)",
 };
 

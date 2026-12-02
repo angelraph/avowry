@@ -9,6 +9,8 @@ import { day, money, short, summarySentence } from "@/lib/format";
 import { ruleById } from "@/lib/requirements";
 import { postJson } from "@/lib/client";
 import type { SealedDocument } from "@/lib/types";
+import { LANGS, type Lang } from "@/lib/i18n";
+import { Feedback } from "./Feedback";
 
 export interface OnChain {
   attestation: string;
@@ -50,6 +52,7 @@ export function Verifier({ id }: { id: string }) {
   const [pdf, setPdf] = useState<PdfState | null>(null);
   const [live, setLive] = useState<Live | null>(null);
   const [drag, setDrag] = useState(false);
+  const [viewLang, setViewLang] = useState<Lang | null>(null);
   const [askLabel, setAskLabel] = useState("");
   const [challenge, setChallenge] = useState<Challenge | null>(null);
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
@@ -111,7 +114,7 @@ export function Verifier({ id }: { id: string }) {
       if (!j.confirmation) return;
       clearInterval(poll.current!);
       // trust nothing from the server: re-check the signature and the wallet here
-      const valid = wallets.includes(j.confirmation.wallet) && verifyWalletSignature(j.message, j.confirmation.wallet, j.confirmation.signature);
+      const valid = wallets.includes(j.confirmation.wallet) && (await verifyWalletSignature(j.message, j.confirmation.wallet, j.confirmation.signature));
       setConfirmation({ wallet: j.confirmation.wallet, at: j.confirmation.at, valid });
     }, 2000);
   }
@@ -255,8 +258,33 @@ export function Verifier({ id }: { id: string }) {
             </section>
           )}
 
-          <StatementView s={doc.statement} summary={summarySentence(doc.statement)} declaration={doc.declaration} />
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <span className="text-muted">Read the summary in:</span>
+            {LANGS.map((l) => (
+              <button
+                key={l.code}
+                onClick={() => setViewLang(l.code)}
+                className={`rounded-full border px-3 py-1 ${(viewLang ?? doc.statement.reviewerLanguage ?? "en") === l.code ? "border-navy bg-navy text-white" : "border-rule bg-white text-navy"}`}
+              >
+                {l.name}
+              </button>
+            ))}
+          </div>
+          <StatementView s={doc.statement} summary={summarySentence(doc.statement)} declaration={doc.declaration} viewLang={viewLang ?? undefined} />
         </>
+      )}
+
+      {doc && (
+        <Feedback
+          role="reviewer"
+          attestation={id}
+          purpose={chain.requirement?.ruleId ?? chain.purpose}
+          question="Was this check useful for your decision?"
+          options={[
+            { value: "useful", label: "Yes, it helped" },
+            { value: "not_useful", label: "Not really" },
+          ]}
+        />
       )}
 
       <details className="rounded-xl border border-rule bg-card p-5 text-sm">

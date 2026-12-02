@@ -76,6 +76,8 @@ export function computeSeasoning(input: {
     const idx = series.length;
     let total = 0;
     for (const h of tracked) {
+      // without daily history we only know today's amount, so past days count it as 0
+      if (h.historyUnknown && day !== today) continue;
       let amount = h.amount;
       if (dayEnd <= now) {
         for (const e of deltas.get(key(h.wallet, h.address)) ?? []) {

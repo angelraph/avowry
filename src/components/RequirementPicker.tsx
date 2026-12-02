@@ -135,7 +135,7 @@ export function RequirementPicker({
             })}
           </div>
           <p className="mt-2 text-xs text-muted">
-            Some reviewers only accept cash. Untick what they won&apos;t count. Speculative tokens are off by default.
+            Some reviewers only accept cash. Untick what they won&apos;t count. Small, thinly traded tokens are off by default.
           </p>
         </fieldset>
       )}

@@ -3,6 +3,8 @@ import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import nacl from "tweetnacl";
 import bs58 from "bs58";
 import { PublicKey } from "@solana/web3.js";
+import { verifyMessage } from "viem";
+import { isEvmAddress } from "./chains";
 
 const SECRET = process.env.AVOWRY_SECRET || (globalThis as { __avowrySecret?: string }).__avowrySecret || randomBytes(32).toString("hex");
 (globalThis as { __avowrySecret?: string }).__avowrySecret = SECRET;
@@ -31,16 +33,17 @@ function open<T>(token: string): T {
 const now = () => Math.floor(Date.now() / 1000);
 
 export function assertAddress(address: string): string {
+  if (isEvmAddress(address)) return address.toLowerCase();
   try {
     return new PublicKey(address).toBase58();
   } catch {
-    throw new Error("Not a Solana address");
+    throw new Error("Not a Solana or Ethereum address");
   }
 }
 
 export function challengeMessage(address: string, nonce: string, issuedAt: number): string {
   return [
-    "Avowry wants you to prove you control this Solana wallet:",
+    `Avowry wants you to prove you control this ${isEvmAddress(address) ? "Ethereum" : "Solana"} wallet:`,
     address,
     "",
     "Signing is free. It does not send a transaction or move any funds.",
@@ -61,13 +64,15 @@ export function makeChallenge(address: string) {
 }
 
 /** Verifies the wallet's ed25519 signature over our challenge; returns a short-lived proof token. */
-export function verifySignature(address: string, token: string, signatureB58: string) {
+export async function verifySignature(address: string, token: string, signatureB58: string) {
   const addr = assertAddress(address);
   const c = open<{ a: string; n: string; t: number }>(token);
   if (c.a !== addr) throw new Error("Challenge was issued for a different wallet");
   if (now() - c.t > CHALLENGE_TTL) throw new Error("Challenge expired, try again");
-  const message = new TextEncoder().encode(challengeMessage(addr, c.n, c.t));
-  const ok = nacl.sign.detached.verify(message, bs58.decode(signatureB58), new PublicKey(addr).toBytes());
+  const text = challengeMessage(addr, c.n, c.t);
+  const ok = isEvmAddress(addr)
+    ? await verifyMessage({ address: addr as `0x${string}`, message: text, signature: signatureB58 as `0x${string}` }).catch(() => false)
+    : nacl.sign.detached.verify(new TextEncoder().encode(text), bs58.decode(signatureB58), new PublicKey(addr).toBytes());
   if (!ok) throw new Error("Signature does not match this wallet");
   return seal({ a: addr, e: now() + PROOF_TTL, s: signatureB58 });
 }
