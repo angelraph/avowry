@@ -1,36 +1,136 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Avowry
 
-## Getting Started
+**Proof of funds for people who hold crypto.** Turn your Solana wallets into a statement that an embassy, bank or landlord can check in seconds: what you hold, what it would fetch, how long you've held it, and where it came from.
 
-First, run the development server:
+Built for **Long Tail**, the CoinGecko API and Superteam hackathon on Solana. Track: **Consumer Apps**. Everything here was written from 1 December 2026.
+
+![Avowry home](docs/screenshot-home.jpg)
+
+## The problem
+
+Millions of people keep real savings in crypto and still get told it doesn't count. A student applying for a UK visa needs to show £14,130 held for 28 days in a row. A tenant needs to show they can cover the deposit. A bank wants to know where a deposit came from before it releases it.
+
+A wallet screenshot proves nothing. A tax report answers a different question. So people sell at a bad moment, wait weeks to build a paper trail, or miss the visa altogether.
+
+## What Avowry does
+
+1. **Prove the wallets are yours.** Connect Phantom, Solflare or Backpack and sign one free message per wallet. Never a transaction.
+2. **Pick what it's for.** A UK or Schengen visa, a rental, or any amount you were asked to show.
+3. **Avowry reads the record**, in the reviewer's currency:
+   * **Worth today**, priced by CoinGecko.
+   * **If sold now**, using exchange order book depth and Solana pool liquidity, so a thin token isn't counted at its sticker price.
+   * **Held every day**, the lowest end-of-day value over 28, 60 or 90 days, rebuilt from the wallet's transfer history.
+   * **Where it came from**: every deposit traced to a purchase, your own wallet, a source you name, or an unnamed address, each linked to its transaction.
+   * **In a banker's words**: cash equivalents, tokenized stocks and funds, gold, major crypto and speculative tokens. Look-alike scam tokens count as zero.
+   * **Visa check**: does it meet the official rule, and has it been held long enough? Every rule links to its government source.
+4. **Avow it.** Type your name as it appears on your passport. Every wallet signs a declaration that quotes the statement's fingerprint.
+5. **Sealed on Solana.** The document's fingerprint and headline figures are recorded with the Solana Attestation Service. Avowry pays the fee. Your name and wallet addresses are never written on chain.
+6. **They check it.** The reviewer scans the QR code and drops the PDF on the check page. Change one character and it fails. They can also press **Ask the holder to confirm now**, and the holder signs from their phone. Their page turns green within seconds, verified in their own browser.
+
+## Try it
+
+* **Live app:** see the deployment link on the submission.
+* **No wallet?** Open *Make a statement* and pick a sample (Saver, Investor or Trader). It builds a real statement from a public wallet, clearly marked as a preview that can't be issued.
+
+| Statement builder | Reviewer check |
+|---|---|
+| ![Builder](docs/screenshot-build.jpg) | ![Check](docs/screenshot-verify.jpg) |
+
+## How CoinGecko API is used
+
+CoinGecko data drives every figure. Without it there is no statement.
+
+| What Avowry shows | Endpoint |
+|---|---|
+| Holdings, prices, value and pool liquidity (look-alikes come back with no value) | `GET /onchain/wallets/{address}/balances?networks=solana` |
+| Every token transfer, for the daily balance rebuild and the money trail (90 days as three 30-day windows, paginated) | `GET /onchain/networks/solana/wallets/{address}/transfers` |
+| Which deposits were purchases, and their USD value at the time | `GET /onchain/networks/solana/wallets/{address}/trades` |
+| Order book depth within 2% on every exchange, for "if sold now" | `GET /coins/{id}/tickers?depth=true` |
+| Categories and rank, for asset classes (stablecoins, tokenized stocks, gold) | `GET /coins/{id}` |
+| What a tokenized stock tracks ("Tesla shares, tokenized by xStocks") | `GET /rwas/list` |
+| Daily prices for listed coins | `GET /coins/{id}/market_chart/range` |
+| Daily prices for long tail tokens, from their deepest pool | `GET /onchain/networks/solana/tokens/{address}?include=top_pools` then `GET /onchain/networks/solana/pools/{pool}/ohlcv/day` |
+| Conversion into the reviewer's currency | `GET /simple/price` |
+| Live prices on the landing page and the reviewer's live re-check | `GET /simple/price`, `GET /onchain/wallets/{address}/balances` |
+
+The builder has a **Show the CoinGecko calls behind this** toggle that lists every call for a statement. "Data by CoinGecko API" appears wherever figures are shown. Our own calculations ("if sold now", "held every day", asset classes, the visa check) are labelled as Avowry's, not CoinGecko fields.
+
+## How Solana is used
+
+* **Wallet ownership:** the server issues a nonce and checks each wallet's ed25519 signature (`src/lib/auth.ts`).
+* **Native SOL history:** rebuilt from each transaction's pre and post balances over Solana RPC (`src/lib/solana.ts`).
+* **Solana Attestation Service:** Avowry owns a SAS credential and the schema `AvowryFundsStatementV2` with `document_hash`, `fiat`, `market_fiat`, `realisable_fiat`, `floor_fiat`, `seasoning_days`, `wallets_commitment`, `wallet_count`, `purpose`, `requirement` and `issued_at`. Each statement is one attestation with SAS's native expiry (`src/lib/sas.ts`).
+* **Sponsored issuing:** Avowry signs and pays, so holders and judges need no SOL. A holder-paid path with an optional USDC fee is also built in.
+* **Holder declaration:** every wallet signs a plain-text declaration that includes the statement's fingerprint (`src/lib/declaration.ts`).
+* **Verification:** the check page only accepts records issued under Avowry's credential, schema and signer, then compares fingerprints and checks the declaration and wallet commitment in the browser.
+* **Live confirmation:** the holder signs a short challenge, and the reviewer's browser checks the signature itself (`src/lib/challenge.ts`).
+* **Withdrawal:** closes the attestation, and the rent comes back.
+
+## Safe and private by design
+
+* Holders only ever sign messages. Scammers ask for crypto proof of funds and then drain wallets with a transaction approval. Avowry never asks for one.
+* Names and wallet addresses stay in the PDF. Only a salted fingerprint of the wallet list goes on chain.
+* Statements expire after 30 days and can be withdrawn any time.
+
+## How we calculate
+
+* **If sold now:** sell into exchange order books first, at 2% below market up to the reported 2% depth. Anything left is sold into Solana pool liquidity, treated as one constant product pool: proceeds = (R/2 × V) / (R/2 + V).
+* **Held every day:** start from today's balance and undo every later transfer to get each day's closing balance, priced with that day's CoinGecko price. It errs low: missing prices and gaps count as zero, and each gap is listed.
+* **Where it came from:** the newest deposits explain today's balance first. Whatever is left was held before the period.
+
+The full write-up is on the site at `/methodology`.
+
+## Visa rules
+
+UK Student (London and outside London), UK Skilled Worker and UK Visitor from GOV.UK, and the Schengen reference amounts for France, Germany, Spain, Italy, the Netherlands, Portugal and Belgium from the European Commission table dated 8 June 2026. Each rule carries its source link and the date it was checked (`src/lib/requirements.ts`).
+
+## Run it yourself
+
+You need Node 20 or later and a CoinGecko API key with Analyst access (free for Long Tail builders at https://tally.so/r/4arjxO).
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+git clone https://github.com/angelraph/avowry.git
+cd avowry
+npm install --legacy-peer-deps
+cp .env.example .env.local      # add COINGECKO_API_KEY and AVOWRY_SECRET
+npm run setup:issuer            # creates the issuer key, SAS credential and schema on devnet
+npm run dev                     # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+The first run of `setup:issuer` writes a new issuer key to `.env.local` and prints its address. Fund it with devnet SOL at https://faucet.solana.com, then run the command again.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Other commands:
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+npm test                         # unit tests: engine, visa rules, asset classes, SAS encoding
+npm run typecheck
+npm run build
+npx tsx scripts/e2e.ts           # full flow against a running server, on devnet
+npx tsx scripts/live-check.ts <wallet> 28 gbp uk-student-london
+```
 
-## Learn More
+### Environment
 
-To learn more about Next.js, take a look at the following resources:
+See `.env.example`. The CoinGecko key and the issuer key are only read on the server and never reach the browser. For live checks across several server instances (as on Vercel), connect a free Upstash Redis database; without it, live checks use memory, which is fine for one server.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Project layout
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+```
+src/app/(site)       landing page, how it works, reviewers, security, pricing, FAQ, rules, methodology, legal
+src/app/(app)        holder dashboard, statement builder, my statements
+src/app/(verify)     reviewer check page and the holder's live confirm page
+src/app/api          wallet proofs, statement stream, sample, attest, verify, live re-check, challenges, withdraw, market
+src/lib/engine       if sold now, held every day, where it came from, statement and fingerprint (pure, tested)
+src/lib              CoinGecko client, Solana reads, SAS, asset classes, visa rules, declaration, PDF
+scripts              issuer setup, live data check, end to end test
+```
 
-## Deploy on Vercel
+## Honest limits
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+* CoinGecko's balance endpoint returns a wallet's 50 largest holdings. The statement says so when it applies.
+* Very busy wallets: only the most recent native SOL transactions are read. The statement says so.
+* The holder's name is declared, not checked against ID. Reviewers are told to compare it with the passport.
+* Statements are recorded on Solana devnet during the hackathon.
+* A statement is evidence for a reviewer to weigh. It isn't a bank letter or financial advice.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Data by CoinGecko API.
