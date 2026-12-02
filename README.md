@@ -91,7 +91,7 @@ You need Node 20 or later and a CoinGecko API key with Analyst access (free for 
 ```bash
 git clone https://github.com/angelraph/avowry.git
 cd avowry
-npm install --legacy-peer-deps
+npm install
 cp .env.example .env.local      # add COINGECKO_API_KEY and AVOWRY_SECRET
 npm run setup:issuer            # creates the issuer key, SAS credential and schema on devnet
 npm run dev                     # http://localhost:3000
