@@ -43,3 +43,24 @@ export async function getNumbers(keys: string[]): Promise<Record<string, number>
   }
   return Object.fromEntries(keys.map((k) => [k, Number((mem.get(k) as number | undefined) ?? 0)]));
 }
+
+const memKv = ((globalThis as { __avowryKv?: Map<string, { v: string; until: number }> }).__avowryKv ??= new Map());
+
+export async function setJson(key: string, value: unknown, ttlSec: number): Promise<void> {
+  const v = JSON.stringify(value);
+  if (hasRedis()) {
+    await redis(["SET", key, v, "EX", Math.max(60, Math.floor(ttlSec))]);
+    return;
+  }
+  memKv.set(key, { v, until: Date.now() + ttlSec * 1000 });
+}
+
+export async function getJson<T>(key: string): Promise<T | null> {
+  if (hasRedis()) {
+    const r = (await redis(["GET", key])) as string | null;
+    return r ? (JSON.parse(r) as T) : null;
+  }
+  const e = memKv.get(key);
+  if (!e || e.until < Date.now()) return null;
+  return JSON.parse(e.v) as T;
+}

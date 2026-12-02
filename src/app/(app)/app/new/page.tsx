@@ -18,6 +18,9 @@ import { money } from "@/lib/format";
 import { LANGS, type Lang } from "@/lib/i18n";
 import { connectEvm, signEvm } from "@/lib/evm-client";
 import { isEvmAddress } from "@/lib/chains";
+import { requestAmount, requestLines, requestTitle, type RequestLike } from "@/lib/requestText";
+
+type OpenRequest = RequestLike & { code: string; note?: string; reviewerLanguage: Lang; fulfilled: boolean };
 
 type Proven = { address: string; proof: string };
 type Issued = { attestation: string; signature: string; verifyUrl: string; cluster: string; documentHash: string };
@@ -25,7 +28,7 @@ type Issued = { attestation: string; signature: string; verifyUrl: string; clust
 function purposeOf(r: RequirementInput | null): Purpose {
   if (!r) return "other";
   const rule = ruleById(r.ruleId);
-  if (rule?.group === "UK" || rule?.group === "Schengen") return "visa";
+  if (rule?.group === "UK" || rule?.group === "Schengen" || rule?.group === "Study") return "visa";
   if (r.ruleId === "rental") return "rental";
   return "other";
 }
@@ -37,11 +40,14 @@ export default function BuildPage() {
   const [fiat, setFiat] = useState("gbp");
   const [requirement, setRequirement] = useState<RequirementInput | null>({ ruleId: "uk-student-london", months: 9, currency: "gbp" });
   const [disclosure, setDisclosure] = useState<"totals" | "itemised">("itemised");
-  const [days, setDays] = useState<28 | 60 | 90>(28);
+  const [days, setDays] = useState<28 | 60 | 90 | 184>(28);
   const [lang, setLang] = useState<Lang>("en");
   // suggest the reviewer's language from the visa they picked
   const pickRequirement = (r: RequirementInput | null) => {
     setRequirement(r);
+    // a rule that needs a longer history raises the look-back to match
+    const need = r ? (ruleById(r.ruleId)?.daysRequired ?? 0) : 0;
+    if (need > days) setDays(need > 90 ? 184 : need > 60 ? 90 : need > 28 ? 60 : 28);
     const hint: Record<string, Lang> = { "schengen-fr": "fr", "schengen-de": "de", "schengen-es": "es", "schengen-it": "it", "schengen-nl": "nl", "schengen-pt": "pt", "schengen-be": "fr" };
     if (r && hint[r.ruleId]) setLang(hint[r.ruleId]);
   };
@@ -55,6 +61,8 @@ export default function BuildPage() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [showApi, setShowApi] = useState(false);
+  const [request, setRequest] = useState<OpenRequest | null>(null);
+  const [sentTo, setSentTo] = useState<string | null>(null);
 
   const current = publicKey?.toBase58();
   const alreadyProven = proven.some((p) => p.address === current);
@@ -138,10 +146,27 @@ export default function BuildPage() {
   useEffect(() => {
     if (autoRan.current) return;
     autoRan.current = true;
-    const key = new URLSearchParams(window.location.search).get("sample");
+    const q = new URLSearchParams(window.location.search);
+    const key = q.get("sample");
     // starting a fetch on mount is the intent here
     // eslint-disable-next-line react-hooks/set-state-in-effect
     if (key && SAMPLES.some((x) => x.key === key)) sample(key);
+    // /app/new?request=CODE: a reviewer asked for this statement, so fill in what they need
+    const code = q.get("request");
+    if (code)
+      fetch(`/api/requests/${encodeURIComponent(code)}`)
+        .then(async (r) => {
+          const j = await r.json();
+          if (!r.ok) throw new Error(j.error ?? "Couldn't load the request.");
+          const req = j.request as OpenRequest;
+          setRequest(req);
+          setRequirement(req.requirement ?? null);
+          setFiat(req.fiat);
+          setDays(req.seasoningDays as 28 | 60 | 90 | 184);
+          setDisclosure(req.disclosure);
+          setLang(req.reviewerLanguage ?? "en");
+        })
+        .catch((e) => setError(e.message));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -209,6 +234,22 @@ export default function BuildPage() {
       URL.revokeObjectURL(url);
     });
 
+  const sendToReviewer = () =>
+    run(`Sending the statement to ${request?.label}…`, async () => {
+      if (!request || !issued || !built || !declaration) return;
+      await postJson(`/api/requests/${request.code}/fulfil`, { attestation: issued.attestation, doc: { statement: built.statement, declaration } });
+      setSentTo(request.label);
+    });
+
+  // does what's on screen still match what the reviewer asked for?
+  const drift: string[] = [];
+  if (request) {
+    if (fiat !== request.fiat) drift.push(`amounts in ${request.fiat.toUpperCase()}`);
+    if (days !== request.seasoningDays) drift.push(`${request.seasoningDays} days of history`);
+    if ((requirement?.ruleId ?? null) !== (request.requirement?.ruleId ?? null)) drift.push(`the rule "${requestTitle(request)}"`);
+    if (disclosure !== request.disclosure) drift.push(request.disclosure === "itemised" ? "every asset listed" : "totals only");
+  }
+
   const withdraw = () =>
     run("Withdrawing the statement on Solana…", async () => {
       if (!issued || !built) return;
@@ -232,6 +273,29 @@ export default function BuildPage() {
         Four steps, about two minutes. You only ever sign messages: Avowry never asks you to approve a transaction or move
         funds.
       </p>
+
+      {request && (
+        <section className="mt-6 rounded-2xl border border-seal/30 bg-seal-soft/60 p-5">
+          <p className="text-xs font-medium uppercase tracking-[0.18em] text-seal">Requested by {request.label}</p>
+          <h2 className="mt-1 font-display text-xl font-medium text-navy">{requestTitle(request)}</h2>
+          {requestAmount(request) && <p className="text-navy/80">{requestAmount(request)}</p>}
+          <ul className="mt-2 space-y-0.5 text-sm text-muted">
+            {requestLines(request).map((l) => (
+              <li key={l}>{l}</li>
+            ))}
+            {request.note && <li>Their note: {request.note}</li>}
+          </ul>
+          <p className="mt-3 text-sm text-navy/80">
+            We&apos;ve filled this in for you. Prove your wallets, build, sign and issue as usual, then send it to {request.label} in one click.
+            {request.fulfilled && " You've already answered this request; sending again replaces the earlier statement."}
+          </p>
+          {drift.length > 0 && (
+            <p className="mt-3 rounded-lg bg-warn-soft p-3 text-sm text-navy">
+              Your settings no longer match the request. {request.label} asked for {drift.join(", ")}. A statement that doesn&apos;t match can&apos;t be sent to them.
+            </p>
+          )}
+        </section>
+      )}
 
       <Step n={1} title="Prove the wallets are yours" done={proven.length > 0}>
         <div className="flex flex-wrap items-center gap-3">
@@ -299,10 +363,11 @@ export default function BuildPage() {
             </select>
           </Field>
           <Field label="Look back over">
-            <select value={days} onChange={(e) => setDays(Number(e.target.value) as 28 | 60 | 90)} className="input">
+            <select value={days} onChange={(e) => setDays(Number(e.target.value) as 28 | 60 | 90 | 184)} className="input">
               <option value={28}>28 days (most visas)</option>
               <option value={60}>60 days</option>
               <option value={90}>90 days (banks, loans)</option>
+              <option value={184}>6 months (UK partner visa)</option>
             </select>
           </Field>
           <Field label="Reviewer's language">
@@ -470,6 +535,23 @@ export default function BuildPage() {
                         Withdraw this statement
                       </button>
                     </div>
+                    {request && (
+                      <div className="rounded-xl border border-seal/30 bg-white p-4">
+                        {sentTo ? (
+                          <p className="text-seal">Sent to {sentTo}. Their page has already turned green. You don&apos;t need to email them anything.</p>
+                        ) : (
+                          <>
+                            <p className="font-medium text-navy">Send it to {request.label}</p>
+                            <p className="mt-1 text-muted">
+                              They&apos;ll see the full statement, the same as the PDF: your name, your wallets and the breakdown. Only {request.label} can open it, using their private link.
+                            </p>
+                            <button onClick={sendToReviewer} disabled={!!busy} className="mt-3 rounded-full bg-seal px-5 py-2.5 font-medium text-white disabled:opacity-40">
+                              Send to {request.label}
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    )}
                     <p className="text-muted">
                       Solana record:{" "}
                       <a

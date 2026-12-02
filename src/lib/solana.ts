@@ -26,6 +26,11 @@ export function rpcFor(n: Network): string {
 const PUBLIC_RPC = !process.env.SOLANA_RPC_URL;
 // the public endpoint rate-limits hard, so read less from it
 const MAX_TX = Number(process.env.AVOWRY_MAX_NATIVE_TX ?? (PUBLIC_RPC ? 120 : 1000));
+const HELIUS_MAX_TX = Number(process.env.AVOWRY_MAX_NATIVE_TX ?? 3000);
+/** Stop reading history after this long, so a very busy wallet can't time the build out. */
+const HISTORY_BUDGET_MS = 35_000;
+
+export type NativeHistory = { deltas: NativeDelta[]; truncated: boolean; knownSince?: number };
 const BATCH = PUBLIC_RPC ? 10 : 50;
 
 async function withRetry<T>(fn: () => Promise<T>, tries = 4): Promise<T> {
@@ -45,7 +50,7 @@ const HELIUS_KEY = MAINNET_RPC.match(/helius-rpc\.com\/\?api-key=([0-9a-f-]+)/)?
  * Helius enhanced transactions: 100 parsed transactions per call, each with every
  * account's native balance change, so a month of history takes a handful of calls.
  */
-async function heliusNativeHistory(wallet: string, sinceTs: number): Promise<{ deltas: NativeDelta[]; truncated: boolean }> {
+async function heliusNativeHistory(wallet: string, sinceTs: number): Promise<NativeHistory> {
   type Tx = {
     signature: string;
     timestamp: number;
@@ -55,7 +60,10 @@ async function heliusNativeHistory(wallet: string, sinceTs: number): Promise<{ d
   const deltas: NativeDelta[] = [];
   let before: string | undefined;
   let seen = 0;
-  for (let page = 0; page < Math.ceil(MAX_TX / 100); page++) {
+  let oldest = Infinity;
+  const started = Date.now();
+  for (let page = 0; page < Math.ceil(HELIUS_MAX_TX / 100); page++) {
+    if (Date.now() - started > HISTORY_BUDGET_MS) return { deltas, truncated: true, knownSince: oldest };
     const url = `https://api.helius.xyz/v0/addresses/${wallet}/transactions?api-key=${HELIUS_KEY}&limit=100${before ? `&before=${before}` : ""}`;
     const txs = await withRetry(async () => {
       const r = await fetch(url, { cache: "no-store" });
@@ -66,6 +74,7 @@ async function heliusNativeHistory(wallet: string, sinceTs: number): Promise<{ d
     for (const tx of txs) {
       if (tx.timestamp < sinceTs) return { deltas, truncated: false };
       seen++;
+      oldest = Math.min(oldest, tx.timestamp);
       if (tx.transactionError) continue;
       const mine = tx.accountData?.find((a) => a.account === wallet);
       if (!mine || !mine.nativeBalanceChange) continue;
@@ -83,13 +92,13 @@ async function heliusNativeHistory(wallet: string, sinceTs: number): Promise<{ d
     }
     before = txs[txs.length - 1].signature;
   }
-  return { deltas, truncated: seen >= MAX_TX };
+  return seen >= HELIUS_MAX_TX ? { deltas, truncated: true, knownSince: oldest } : { deltas, truncated: false };
 }
 
 export async function nativeSolHistory(
   wallet: string,
   sinceTs: number,
-): Promise<{ deltas: NativeDelta[]; truncated: boolean }> {
+): Promise<NativeHistory> {
   if (HELIUS_KEY) {
     try {
       return await heliusNativeHistory(wallet, sinceTs);
@@ -152,7 +161,7 @@ export async function nativeSolHistory(
       deltas.push({ wallet, txHash: batch[j].signature, timestamp: batch[j].blockTime, deltaSol: delta, counterparty });
     });
   }
-  return { deltas, truncated };
+  return truncated && sigs.length ? { deltas, truncated, knownSince: sigs[sigs.length - 1].blockTime } : { deltas, truncated };
 }
 
 export function explorerTx(sig: string, cluster: "devnet" | "mainnet-beta" = "mainnet-beta"): string {

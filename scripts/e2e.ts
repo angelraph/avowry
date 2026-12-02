@@ -29,6 +29,12 @@ const ok = (label: string, cond: boolean, extra = "") => {
 
 async function main() {
   const t0 = Date.now();
+  // 0. a reviewer asks first
+  const ask = { label: "E2E Lettings", requirement: { ruleId: "uk-skilled-worker" }, fiat: "gbp", seasoningDays: 28, disclosure: "itemised", reviewerLanguage: "en" };
+  const rq = await post<{ code: string; key: string }>("/api/requests", ask);
+  const wrong = await post<{ code: string; key: string }>("/api/requests", { ...ask, fiat: "usd" });
+  const asApplicant = await get<{ request: { label: string }; fulfilment: unknown }>(`/api/requests/${rq.code}`);
+  ok("reviewer request created", asApplicant.status === 200 && asApplicant.body.request.label === ask.label && asApplicant.body.fulfilment === null, rq.code);
   // 1. prove the wallet
   const c = await post<{ message: string; token: string }>("/api/auth/challenge", { address: wallet });
   const { proof } = await post<{ proof: string }>("/api/auth/verify", { address: wallet, token: c.token, signature: sign(c.message) });
@@ -83,6 +89,27 @@ async function main() {
   });
   ok(`issued on Solana ${NETWORK}, sponsored`, issued.sponsored && !!issued.signature, issued.attestation);
   ok("document hash covers statement + declaration", issued.documentHash === (await statementHash({ statement: s, declaration })));
+
+  // 4b. send it to the reviewer who asked
+  let mismatch = "";
+  try {
+    await post(`/api/requests/${wrong.code}/fulfil`, { attestation: issued.attestation, doc: { statement: s, declaration } });
+  } catch (e) {
+    mismatch = (e as Error).message;
+  }
+  ok("request refuses a statement that doesn't match it", /USD/.test(mismatch));
+  let tampered = false;
+  try {
+    await post(`/api/requests/${rq.code}/fulfil`, { attestation: issued.attestation, doc: { statement: s, declaration: { ...declaration, name: "Someone Else" } } });
+  } catch {
+    tampered = true;
+  }
+  ok("request refuses a statement that differs from its Solana record", tampered);
+  await post(`/api/requests/${rq.code}/fulfil`, { attestation: issued.attestation, doc: { statement: s, declaration } });
+  const owner = await fetch(BASE + `/api/requests/${rq.code}`, { headers: { "x-avowry-key": rq.key } }).then((r) => r.json());
+  ok("reviewer sees the statement", owner.owner === true && owner.fulfilment?.attestation === issued.attestation && !!owner.fulfilment?.doc);
+  const stranger = await fetch(BASE + `/api/requests/${rq.code}`, { headers: { "x-avowry-key": "not-the-key" } }).then((r) => r.json());
+  ok("nobody else sees it", stranger.owner === false && stranger.fulfilment === null && stranger.request.fulfilled === true);
 
   // 5. verify
   const v = await get<{ hash: string; walletCount: number; requirement: { verdict: string } | null; expired: boolean }>(`/api/attestation/${issued.attestation}`);

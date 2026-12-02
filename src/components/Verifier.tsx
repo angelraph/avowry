@@ -46,7 +46,8 @@ const VERDICT: Record<string, string> = {
   no_fixed_amount: "No fixed amount for this rule",
 };
 
-export function Verifier({ id }: { id: string }) {
+/** `doc` lets a page hand over a statement it already has (a fulfilled request), checked exactly like a dropped PDF. */
+export function Verifier({ id, doc: given, hideDrop }: { id: string; doc?: SealedDocument; hideDrop?: boolean }) {
   const [chain, setChain] = useState<OnChain | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [pdf, setPdf] = useState<PdfState | null>(null);
@@ -60,16 +61,6 @@ export function Verifier({ id }: { id: string }) {
   const poll = useRef<ReturnType<typeof setInterval> | null>(null);
 
   useEffect(() => {
-    fetch(`/api/attestation/${id}`)
-      .then(async (r) => {
-        const j = await r.json();
-        if (!r.ok) throw new Error(j.error ?? "Lookup failed");
-        setChain(j);
-      })
-      .catch((e) => setErr(e.message));
-  }, [id]);
-
-  useEffect(() => {
     const t = setInterval(() => setNow(Math.floor(Date.now() / 1000)), 1000);
     return () => clearInterval(t);
   }, []);
@@ -77,10 +68,17 @@ export function Verifier({ id }: { id: string }) {
   useEffect(() => () => void (poll.current && clearInterval(poll.current)), []);
 
   async function checkPdf(file: File) {
+    try {
+      if (!chain) return;
+      await checkDoc(await readStatementPdf(await file.arrayBuffer()), chain);
+    } catch (e) {
+      setPdf({ ok: false, reason: (e as Error).message });
+    }
+  }
+
+  async function checkDoc(doc: SealedDocument, chain: OnChain) {
     setLive(null);
     try {
-      const doc = await readStatementPdf(await file.arrayBuffer());
-      if (!chain) return;
       if ((await documentHash(doc)) !== chain.hash)
         return setPdf({ ok: false, reason: "This PDF has been changed since it was issued. Its contents don't match the fingerprint recorded on Solana." });
       const dc = await checkDeclaration(doc.statement, doc.declaration);
@@ -98,6 +96,18 @@ export function Verifier({ id }: { id: string }) {
       setPdf({ ok: false, reason: (e as Error).message });
     }
   }
+
+  useEffect(() => {
+    fetch(`/api/attestation/${id}`)
+      .then(async (r) => {
+        const j = await r.json();
+        if (!r.ok) throw new Error(j.error ?? "Lookup failed");
+        setChain(j);
+        if (given) await checkDoc(given, j);
+      })
+      .catch((e) => setErr(e.message));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
 
   async function ask() {
     if (!pdf?.ok) return;
@@ -163,7 +173,7 @@ export function Verifier({ id }: { id: string }) {
         </>
       )}
 
-      {!doc && (
+      {!doc && !hideDrop && (
         <label
           onDragOver={(e) => {
             e.preventDefault();

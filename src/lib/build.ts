@@ -1,7 +1,7 @@
 // Orchestrates all data fetching for a statement (server only).
 import { randomBytes } from "node:crypto";
 import { CoinGecko } from "./coingecko";
-import { nativeSolHistory } from "./solana";
+import { nativeSolHistory, type NativeHistory } from "./solana";
 import { buildStatement, walletCommitment, type ClassInfo } from "./engine/statement";
 import { DAY } from "./engine/seasoning";
 import { classify, type CoinMeta, type RwaRef } from "./assetClass";
@@ -41,6 +41,9 @@ async function settle<T>(p: Promise<T>, fallback: T, onError: (e: Error) => void
     return fallback;
   }
 }
+
+const shortDate = (ts: number) =>
+  new Date(ts * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
 export async function buildForWallets(req: BuildRequest, progress: Progress = () => {}) {
   const cg = new CoinGecko();
@@ -93,7 +96,7 @@ export async function buildForWallets(req: BuildRequest, progress: Progress = ()
       settle(cg.trades(w, req.seasoningDays, now), [] as Trade[], (e) =>
         notes.push(`Trades for ${short} could not be read (${friendly(e)}); some purchases may show as received.`),
       ),
-      settle(nativeSolHistory(w, now - req.seasoningDays * DAY), { deltas: [] as NativeDelta[], truncated: false }, (e) =>
+      settle(nativeSolHistory(w, now - req.seasoningDays * DAY), { deltas: [] as NativeDelta[], truncated: false } as NativeHistory, (e) =>
         notes.push(`Native SOL history for ${short} could not be read (${friendly(e)}); SOL counts from swaps only.`),
       ),
     ]);
@@ -101,8 +104,26 @@ export async function buildForWallets(req: BuildRequest, progress: Progress = ()
     transfers.push(...tr);
     trades.push(...td);
     nativeDeltas.push(...native.deltas);
-    if (native.truncated)
-      notes.push(`Wallet ${short} has very many SOL transactions; only the most recent were read.`);
+    if (native.truncated) {
+      const since = native.knownSince;
+      for (const h of bal) if (h.isNative && since) h.knownSince = since;
+      notes.push(
+        since
+          ? `Wallet ${short} has very many SOL transactions. Its SOL history was read back to ${shortDate(since)}; earlier days count its SOL as zero.`
+          : `Wallet ${short} has very many SOL transactions; only the most recent were read.`,
+      );
+    }
+  }
+
+  // very busy wallets: anything older than the history we could read counts as zero, never guessed
+  for (const [k, since] of cg.knownSince) {
+    const [w, net] = k.split(":");
+    const hit = holdings.filter((h) => h.wallet === w && !h.isNative && (h.network ?? "solana") === net);
+    for (const h of hit) h.knownSince = Math.max(h.knownSince ?? 0, since);
+    if (hit.length)
+      notes.push(
+        `Wallet ${w.slice(0, 6)}… has more token transfers on ${networkName(net)} than can be read in one go. History was read back to ${shortDate(since)}; earlier days count those tokens as zero.`,
+      );
   }
 
   progress("Checking what each asset is and how much of it could be sold", ++step, total);

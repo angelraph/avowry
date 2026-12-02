@@ -37,7 +37,7 @@ export function WalletPickerProvider({ children }: { children: React.ReactNode }
 function Avatar({ name, icon }: { name: string; icon?: string }) {
   if (icon)
     // eslint-disable-next-line @next/next/no-img-element
-    return <img src={icon} alt="" className="h-9 w-9 rounded-xl" />;
+    return <img src={icon} alt="" className={`h-9 w-9 rounded-xl ${/ledger/i.test(name) ? "bg-ink p-1.5" : ""}`} />;
   return <span className="grid h-9 w-9 place-items-center rounded-xl bg-cream font-display font-semibold text-navy">{name[0]}</span>;
 }
 
@@ -110,7 +110,7 @@ function WalletPicker({ onClose }: { onClose: () => void }) {
                     >
                       <Avatar name={w.adapter.name} icon={w.adapter.icon} />
                       <span className="flex-1 font-medium text-navy">{w.adapter.name === "Mobile Wallet Adapter" ? "Wallet on this phone" : w.adapter.name}</span>
-                      <span className="rounded-full bg-seal-soft px-2.5 py-0.5 text-xs font-medium text-seal">{busy ? "Connecting…" : w.readyState === WalletReadyState.Loadable ? "Plug in" : "Installed"}</span>
+                      <span className="rounded-full bg-seal-soft px-2.5 py-0.5 text-xs font-medium text-seal">{busy ? "Connecting…" : w.readyState !== WalletReadyState.Loadable ? "Installed" : /ledger/i.test(w.adapter.name) ? "Plug in" : "Open"}</span>
                     </button>
                   </li>
                 );

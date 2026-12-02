@@ -73,9 +73,18 @@ export default function Reviewers() {
                 </li>
               ))}
             </ol>
-            <Link href="/v" className="mt-10 inline-flex rounded-full bg-navy px-6 py-3.5 font-medium text-white">
-              Check a statement now
-            </Link>
+            <div className="mt-10 flex flex-wrap gap-3">
+              <Link href="/v" className="inline-flex rounded-full bg-navy px-6 py-3.5 font-medium text-white">
+                Check a statement now
+              </Link>
+              <Link href="/request" className="inline-flex rounded-full border border-navy/80 px-6 py-3.5 font-medium text-navy hover:bg-cream">
+                Ask an applicant for one
+              </Link>
+            </div>
+            <p className="mt-4 max-w-md text-sm leading-relaxed text-muted">
+              Asking first is easiest: say what you need, send one link, and the sealed statement comes back to you, already
+              checked against your rule.
+            </p>
           </div>
           <div className="rounded-3xl bg-cream p-8">
             <h3 className="font-display text-2xl font-medium text-navy">What you can rely on</h3>

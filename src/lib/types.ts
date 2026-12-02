@@ -23,6 +23,8 @@ export interface Holding {
   isNative: boolean;
   /** True when no daily history exists (e.g. native ETH), so it only counts toward today. */
   historyUnknown?: boolean;
+  /** History before this time couldn't be read in full (very busy wallet); earlier days count as 0. */
+  knownSince?: number;
 }
 
 /** Safety signals for a small token, from CoinGecko token info. */

@@ -8,6 +8,7 @@ const COLS: { title: string; links: [string, string][] }[] = [
       ["Make a statement", "/app/new"],
       ["See a sample", "/app/new?sample=saver"],
       ["Verify a statement", "/v"],
+      ["Ask for proof of funds", "/request"],
       ["How it works", "/how-it-works"],
       ["Pricing", "/pricing"],
     ],

@@ -93,6 +93,20 @@ describe("seasoning", () => {
     expect(r.gaps.length).toBe(1);
   });
 
+  it("a busy wallet counts days before the history it could read as 0", () => {
+    const r = computeSeasoning({
+      holdings: [holding({ knownSince: NOW - 3 * DAY })],
+      transfers: [],
+      nativeDeltas: [],
+      prices: flatPrices(USDC, 1),
+      days: 10,
+      now: NOW,
+    });
+    expect(r.floorUsd).toBe(0);
+    expect(r.series.at(-1)!.valueUsd).toBeCloseTo(1000);
+    expect(r.series.filter((d) => d.valueUsd > 0).length).toBe(4); // day ends from 60h ago onwards are fully known
+  });
+
   it("native SOL uses RPC deltas and the wrapped SOL price", () => {
     const sol = holding({ address: NATIVE_SOL, symbol: "SOL", amount: 10, priceUsd: 200, valueUsd: 2000, isNative: true, coingeckoId: "solana" });
     const r = computeSeasoning({

@@ -83,7 +83,7 @@ export const FAQ_GROUPS: { title: string; items: FaqItem[] }[] = [
       },
       {
         q: "Do you check every visa in the world?",
-        a: "Not yet. Today we check the UK Student, Skilled Worker and Visitor rules, and the published Schengen amounts for France, Germany, Spain, Italy, the Netherlands, Portugal and Belgium. Each rule links to the official page it came from. For anything else you can enter the amount you were asked for.",
+        a: "Not yet. Today we check the UK Student, Skilled Worker, Visitor and partner (savings) rules, the published Schengen amounts for France, Germany, Spain, Italy, the Netherlands, Portugal and Belgium, and student funds for Canada, Australia and New Zealand. For a US student visa you enter the amount on your I-20, because the US sets no fixed figure. Each rule links to the official page it came from. For anything else you can enter the amount you were asked for.",
       },
     ],
   },
@@ -93,6 +93,10 @@ export const FAQ_GROUPS: { title: string; items: FaqItem[] }[] = [
       {
         q: "How do I check a statement I was given?",
         a: "Scan the QR code on the PDF or open the link printed under it, then drop the PDF onto the page. We confirm it hasn't been changed by a single character, who declared it, and which wallets it covers. No account and no wallet needed.",
+      },
+      {
+        q: "Can I ask an applicant for a statement?",
+        a: "Yes, and it's the easiest way. Open Ask for proof of funds, choose the rule and the details you need, and send the applicant the link. Their statement comes back to your private page, already checked against what you asked for. No account needed on either side.",
       },
       {
         q: "How do I know the person in front of me is the holder?",

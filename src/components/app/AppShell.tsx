@@ -153,6 +153,9 @@ export function VerifyHeader() {
           <Link href="/reviewers" className="hidden text-navy/70 hover:text-navy sm:inline">
             How checking works
           </Link>
+          <Link href="/request" className="hidden text-navy/70 hover:text-navy sm:inline">
+            Ask for one
+          </Link>
           <Link href="/app/new" className="rounded-full border border-navy/70 px-4 py-1.5 font-medium text-navy hover:bg-cream">
             Make your own
           </Link>

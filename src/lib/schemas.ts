@@ -3,7 +3,7 @@ import { z } from "zod";
 export const RequirementSchema = z
   .object({
     ruleId: z.string().max(40),
-    months: z.number().int().min(1).max(9).optional(),
+    months: z.number().int().min(1).max(12).optional(),
     days: z.number().int().min(1).max(90).optional(),
     entries: z.number().int().min(1).max(10).optional(),
     accommodation: z.enum(["hotel", "hosted", "none"]).optional(),
@@ -18,7 +18,7 @@ export const BuildBody = z.object({
   fiat: z.string().min(3).max(5).toLowerCase(),
   purpose: z.enum(["visa", "bank", "rental", "loan", "other"]),
   disclosure: z.enum(["totals", "itemised"]),
-  seasoningDays: z.union([z.literal(28), z.literal(60), z.literal(90)]),
+  seasoningDays: z.union([z.literal(28), z.literal(60), z.literal(90), z.literal(184)]),
   labels: z.record(z.string(), z.string().max(60)).default({}),
   requirement: RequirementSchema,
   reviewerLanguage: z.enum(["en", "fr", "de", "es", "it", "nl", "pt"]).default("en"),

@@ -17,7 +17,8 @@ export function RequirementPicker({
 }) {
   const rule = value ? RULES.find((r) => r.id === value.ruleId) : undefined;
   const set = (patch: Partial<RequirementInput>) => value && onChange({ ...value, ...patch });
-  const groups = ["UK", "Schengen", "Other"] as const;
+  const groups = ["UK", "Schengen", "Study", "Other"] as const;
+  const GROUP_LABEL = { UK: "United Kingdom", Schengen: "Schengen visitor visa", Study: "Studying abroad", Other: "Other" } as const;
   const accepted = value?.accepted ?? ["cash", "stocks", "commodities", "crypto"];
 
   return (
@@ -31,7 +32,7 @@ export function RequirementPicker({
         >
           <option value="">Just the figures (no specific rule)</option>
           {groups.map((g) => (
-            <optgroup key={g} label={g === "UK" ? "United Kingdom" : g === "Schengen" ? "Schengen visitor visa" : "Other"}>
+            <optgroup key={g} label={GROUP_LABEL[g]}>
               {RULES.filter((r) => r.group === g).map((r) => (
                 <option key={r.id} value={r.id}>
                   {r.title}
@@ -48,7 +49,7 @@ export function RequirementPicker({
             <label className="block text-sm">
               <span className="mb-1 block text-muted">Months of living costs</span>
               <select className="input" value={value?.months ?? 9} onChange={(e) => set({ months: Number(e.target.value) })}>
-                {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((m) => (
+                {Array.from({ length: rule.monthsMax ?? 9 }, (_, k) => k + 1).map((m) => (
                   <option key={m} value={m}>
                     {m} month{m > 1 ? "s" : ""}
                   </option>

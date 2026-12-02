@@ -18,7 +18,9 @@ export interface RequirementInput {
 
 export interface Rule {
   id: string;
-  group: "UK" | "Schengen" | "Other";
+  group: "UK" | "Schengen" | "Study" | "Other";
+  /** Largest month count the picker offers (default 9). */
+  monthsMax?: number;
   title: string;
   currency: string;
   daysRequired: number; // consecutive days funds must be held (0 = no holding rule in the source)
@@ -91,6 +93,21 @@ export const RULES: Rule[] = [
     needs: [],
     amount: () => null,
     note: () => "GOV.UK sets no fixed amount: you must show you can support yourself and any dependants during the trip.",
+  },
+  {
+    id: "uk-partner-savings",
+    group: "UK",
+    title: "UK partner or spouse visa, savings only",
+    currency: "gbp",
+    daysRequired: 184,
+    source: "https://www.gov.uk/guidance/immigration-rules/immigration-rules-appendix-fm-family-members",
+    sourceName: "GOV.UK, Immigration Rules Appendix FM (E-ECP.3.1) and Appendix FM-SE",
+    checkedOn: "2026-12-02",
+    needs: [],
+    // £16,000 plus 2.5 times the whole £29,000 income requirement, when there is no income to count
+    amount: () => 16000 + 2.5 * 29000,
+    note: () =>
+      "With no income counted: £16,000 plus 2.5 times the £29,000 income requirement, held throughout the 6 months before applying. The rules count cash savings in a bank account; money moved from investments in that time can count if you owned it for the whole 6 months, which is what this statement shows.",
   },
   {
     id: "schengen-fr",
@@ -190,6 +207,70 @@ export const RULES: Rule[] = [
     needs: ["days", "accommodation"],
     amount: (i) => (i.accommodation === "hosted" ? 45 : 95) * clamp(i.days, 1, 90, 14),
     note: (i) => `€45 a day staying with a private individual, €95 a day at a hotel. ${clamp(i.days, 1, 90, 14)} day(s).`,
+  },
+  {
+    id: "canada-study",
+    group: "Study",
+    title: "Canada study permit, outside Quebec",
+    currency: "cad",
+    daysRequired: 0,
+    source: "https://www.canada.ca/en/immigration-refugees-citizenship/services/study-canada/study-permit/get-documents/financial-support.html",
+    sourceName: "Government of Canada, Study permit: proof of financial support",
+    checkedOn: "2026-12-02",
+    needs: [],
+    amount: () => 23448,
+    note: () =>
+      "CAN$23,448 for a year of living costs for one student, for applications from 1 September 2026. Tuition and travel are extra. Quebec sets its own amount.",
+  },
+  {
+    id: "australia-student",
+    group: "Study",
+    title: "Australia Student visa (subclass 500)",
+    currency: "aud",
+    daysRequired: 0,
+    source: "https://immi.homeaffairs.gov.au/visas/getting-a-visa/visa-listing/student-500",
+    sourceName: "Australian Department of Home Affairs, Student visa (subclass 500)",
+    checkedOn: "2026-12-02",
+    needs: [],
+    amount: () => 29710,
+    note: () =>
+      "AUD29,710 for 12 months of living costs for the student. The first year of course fees, travel, and costs for any family coming with you are extra.",
+  },
+  {
+    id: "nz-student",
+    group: "Study",
+    title: "New Zealand student visa, tertiary or English study",
+    currency: "nzd",
+    daysRequired: 0,
+    monthsMax: 12,
+    source: "https://www.immigration.govt.nz/process-to-apply/applying-for-a-visa/providing-evidence-and-documents-to-support-your-visa-application/student-fund-requirements/",
+    sourceName: "Immigration New Zealand, Student fund requirements",
+    checkedOn: "2026-12-02",
+    needs: ["months"],
+    amount: (i) => {
+      const m = clamp(i.months, 1, 12, 12);
+      return m >= 12 ? 20000 : 1667 * m;
+    },
+    note: (i) => {
+      const m = clamp(i.months, 1, 12, 12);
+      return m >= 12
+        ? "NZD 20,000 for each year of study of a year or more. Tuition is extra."
+        : `NZD 1,667 a month for ${m} month(s) of study. Tuition is extra.`;
+    },
+  },
+  {
+    id: "us-student",
+    group: "Study",
+    title: "US student visa (F-1), amount on your I-20",
+    currency: "usd",
+    daysRequired: 0,
+    source: "https://studyinthestates.dhs.gov/students/prepare/financial-ability",
+    sourceName: "US Department of Homeland Security, Study in the States: financial ability",
+    checkedOn: "2026-12-02",
+    needs: ["amount"],
+    amount: (i) => (i.amount && i.amount > 0 ? i.amount : null),
+    note: () =>
+      "The US sets no fixed figure: you need enough to cover tuition and living costs for your studies. Enter the amount your school asked you to show for your I-20.",
   },
   {
     id: "rental",

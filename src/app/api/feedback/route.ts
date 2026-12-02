@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getNumbers, incr, pushJson } from "@/lib/store";
+import { clientId, limited, LIMITS } from "@/lib/limit";
 
 const OUTCOMES = ["accepted", "waiting", "rejected", "useful", "not_useful"] as const;
 
@@ -14,6 +15,8 @@ const Body = z.object({
 
 /** Real feedback from holders ("was it accepted?") and reviewers ("was this useful?"). */
 export async function POST(req: Request) {
+  const stop = await limited([[LIMITS.feedback, clientId(req)]], "answers");
+  if (stop) return stop;
   try {
     const b = Body.parse(await req.json());
     await pushJson("avowry:feedback", { ...b, comment: b.comment?.trim() || undefined, at: Math.floor(Date.now() / 1000) });

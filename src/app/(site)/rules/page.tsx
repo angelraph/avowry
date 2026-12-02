@@ -16,6 +16,21 @@ const EXAMPLE: Record<string, string> = {
   "schengen-nl": "€55 a day.",
   "schengen-pt": "€75 per entry plus €40 a day.",
   "schengen-be": "€45 a day hosted, €95 a day at a hotel.",
+  "uk-partner-savings": "£88,500 in savings if no income is counted. Held for 6 months.",
+  "canada-study": "CAN$23,448 for a year of living costs, from 1 September 2026.",
+  "australia-student": "AUD29,710 for 12 months of living costs.",
+  "nz-student": "NZD 20,000 a year, or NZD 1,667 a month for shorter study.",
+  "us-student": "No fixed amount. You show the figure your school's I-20 asks for.",
+};
+
+const REGION: Record<string, string> = { UK: "United Kingdom", Schengen: "Schengen short stay", Study: "Studying abroad" };
+const PUBLISHER: Record<string, string> = {
+  "www.gov.uk": "GOV.UK",
+  "home-affairs.ec.europa.eu": "European Commission",
+  "www.canada.ca": "Government of Canada",
+  "immi.homeaffairs.gov.au": "Australian Home Affairs",
+  "www.immigration.govt.nz": "Immigration New Zealand",
+  "studyinthestates.dhs.gov": "US Homeland Security",
 };
 
 export default function Rules() {
@@ -39,12 +54,12 @@ export default function Rules() {
                 <tr key={r.id}>
                   <td className="px-6 py-4">
                     <p className="font-medium text-navy">{r.title}</p>
-                    <p className="text-xs text-muted">{r.group === "UK" ? "United Kingdom" : "Schengen short stay"}</p>
+                    <p className="text-xs text-muted">{REGION[r.group] ?? r.group}</p>
                   </td>
                   <td className="px-6 py-4 text-navy/80">{EXAMPLE[r.id]}</td>
                   <td className="px-6 py-4 text-sm">
                     <a href={r.source} target="_blank" rel="noreferrer" className="text-navy underline">
-                      {r.group === "UK" ? "GOV.UK" : "European Commission"}
+                      {PUBLISHER[new URL(r.source).host] ?? "Official source"}
                     </a>
                   </td>
                   <td className="num px-6 py-4 text-sm text-muted">{r.checkedOn}</td>

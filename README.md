@@ -29,7 +29,8 @@ A wallet screenshot proves nothing. A tax report answers a different question. S
 4. **Avow it.** Type your name as it appears on your passport. Every wallet signs a declaration that quotes the statement's fingerprint.
 5. **Sealed on Solana.** The document's fingerprint and headline figures are recorded with the Solana Attestation Service. Avowry pays the fee. Your name and wallet addresses are never written on chain.
 6. **They check it.** The reviewer scans the QR code and drops the PDF on the check page. Change one character and it fails. They can also press **Ask the holder to confirm now**, and the holder signs from their phone. Their page turns green within seconds, verified in their own browser. A shared link shows a preview card with the headline figures, read straight from Solana.
-7. **Tell us how it went.** Holders can say whether the statement was accepted, and reviewers whether it helped. Answers are stored as they come in, and only totals are ever shown.
+7. **Or the reviewer asks first.** A landlord, school or visa agent opens *Ask for proof of funds*, sets the rule, and sends one link. The applicant's builder opens with everything filled in. Once issued, one click sends the statement back, and the reviewer's private page turns green. Avowry only accepts it if its fingerprint matches the Solana record and it answers exactly what was asked (same rule, amount, currency, period and asset types).
+8. **Tell us how it went.** Holders can say whether the statement was accepted, and reviewers whether it helped. Answers are stored as they come in, and only totals are ever shown.
 
 ## Try it
 
@@ -39,6 +40,22 @@ A wallet screenshot proves nothing. A tax report answers a different question. S
 | Statement builder | Reviewer check |
 |---|---|
 | ![Builder](docs/screenshot-build.jpg) | ![Check](docs/screenshot-verify.jpg) |
+
+## How Avowry compares
+
+The closest live product is Statem (statem.finance), which proves there's real demand. From its public site on 2 December 2026, it does several things well: identity checks through a KYC provider, a fingerprint stamped on Solana, a public check page, a glossary for reviewers, and support for several chains. Avowry takes a different approach to the same problem.
+
+| | A stamped transaction statement | Avowry |
+|---|---|---|
+| What the reviewer gets | A balance and a list of transactions | Worth today, **if sold now**, **held every day**, and **where it came from**, in the reviewer's currency |
+| "Will this get me the visa?" | Left to the reviewer | Checked against the official rule, with the government source linked |
+| On-chain record | A hash in a memo | A structured SAS attestation with expiry and withdrawal, under Avowry's own credential and schema |
+| Is it really them, right now? | Identity checked once, up front | **Ask the holder to confirm now**: a live signature, checked in the reviewer's browser |
+| Who starts it | The holder | Either side. Reviewers can **ask first** with a link |
+| Prices | A swap aggregator | CoinGecko, including the long tail and tokenized stocks and gold |
+| ID data stored | Yes, by the KYC provider | None. The holder declares their name and signs it with every wallet |
+
+Where Statem is ahead: a verified identity. Avowry's answer is the signed declaration plus live confirmation, which an officer can match to the passport in front of them, and no ID documents are ever collected.
 
 ## How CoinGecko API is used
 
@@ -82,6 +99,9 @@ The builder has a **Show the CoinGecko calls behind this** toggle that lists eve
 * Holders only ever sign messages. Scammers ask for crypto proof of funds and then drain wallets with a transaction approval. Avowry never asks for one.
 * Names and wallet addresses stay in the PDF. Only a salted fingerprint of the wallet list goes on chain.
 * Statements expire after 30 days and can be withdrawn any time.
+* Free issuing has limits per wallet, per connection and per day, and pauses on mainnet before the issuer wallet runs low. Samples, sign-ins, live checks, requests and feedback are rate limited too. Connection addresses are hashed, never stored.
+* Very busy wallets never time out: if a wallet's whole history can't be read in time, earlier days count as zero (never guessed) and the statement says how far back it got.
+* A reviewer's private link keeps its key after the `#`, so browsers never send it to any server, and only a hash of it is stored.
 
 ## How we calculate
 
@@ -93,7 +113,7 @@ The full write-up is on the site at `/methodology`.
 
 ## Visa rules
 
-UK Student (London and outside London), UK Skilled Worker and UK Visitor from GOV.UK, and the Schengen reference amounts for France, Germany, Spain, Italy, the Netherlands, Portugal and Belgium from the European Commission table dated 8 June 2026. Each rule carries its source link and the date it was checked (`src/lib/requirements.ts`).
+UK Student (London and outside London), UK Skilled Worker, UK Visitor and UK partner visa on savings alone (£88,500 held for 6 months, from Appendix FM) from GOV.UK; student funds for Canada (canada.ca), Australia (Home Affairs) and New Zealand (Immigration New Zealand); the US F-1 student visa, where the US sets no fixed figure so the holder enters their I-20 amount; and the Schengen reference amounts for France, Germany, Spain, Italy, the Netherlands, Portugal and Belgium from the European Commission table dated 8 June 2026. Each rule carries its source link and the date it was checked (`src/lib/requirements.ts`).
 
 ## Run it yourself
 

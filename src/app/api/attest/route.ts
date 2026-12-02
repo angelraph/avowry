@@ -2,7 +2,11 @@ import { NextResponse } from "next/server";
 import { openStatementSeal, assertAddress } from "@/lib/auth";
 import { statementHash } from "@/lib/engine/statement";
 import { checkDeclaration, documentHash } from "@/lib/declaration";
-import { buildAttestTransaction, issueSponsored, type AttestationData } from "@/lib/sas";
+import { buildAttestTransaction, issueSponsored, issuerBalanceSol, type AttestationData } from "@/lib/sas";
+import { clientId, limited, LIMITS } from "@/lib/limit";
+
+/** Below this, free issuing pauses on mainnet so the issuer wallet is never drained. */
+const SPONSOR_FLOOR_SOL = 0.01;
 import { parseNetwork } from "@/lib/solana";
 import type { Declaration, Statement } from "@/lib/types";
 
@@ -52,6 +56,18 @@ export async function POST(req: Request) {
       const r = await buildAttestTransaction(addr, data, statement.expiresAt, n);
       return NextResponse.json({ ...r, documentHash: docHash, cluster: n, sponsored: false });
     }
+    const who = [...statement.wallets].sort().join(",");
+    const stop = await limited(
+      [
+        [LIMITS.issueWallet, who],
+        [LIMITS.issueIp, clientId(req)],
+        [LIMITS.issueDay, n],
+      ],
+      "free statements",
+    );
+    if (stop) return stop;
+    if (n === "mainnet-beta" && (await issuerBalanceSol(n)) < SPONSOR_FLOOR_SOL)
+      throw new Error("Free issuing is paused for a moment. You can still issue by paying the small network fee from your wallet.");
     const r = await issueSponsored(data, statement.expiresAt, n);
     return NextResponse.json({ ...r, documentHash: docHash, cluster: n, sponsored: true });
   } catch (e) {

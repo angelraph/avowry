@@ -3,6 +3,7 @@ import { readAttestation } from "@/lib/sas";
 import { walletCommitment } from "@/lib/engine/statement";
 import { CoinGecko } from "@/lib/coingecko";
 import { isLookalike } from "@/lib/assetClass";
+import { clientId, limited, LIMITS } from "@/lib/limit";
 
 /**
  * Re-checks today's value of the statement's wallets. The verifier supplies the
@@ -10,6 +11,8 @@ import { isLookalike } from "@/lib/assetClass";
  */
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
+  const stop = await limited([[LIMITS.live, clientId(req)]], "re-checks");
+  if (stop) return stop;
   try {
     const { wallets, salt } = (await req.json()) as { wallets: string[]; salt: string };
     const r = await readAttestation(id);

@@ -26,6 +26,8 @@ const SHARED = ((globalThis as { __cgCache?: Map<string, { exp: number; json: un
 export const TTL = { wallet: 300, price: 3600, meta: 6 * 3600, depth: 600, static: 24 * 3600 } as const;
 
 export class CoinGecko {
+  /** wallet:network -> timestamp before which transfer history wasn't fully read */
+  readonly knownSince = new Map<string, number>();
   readonly calls: CallLog[] = [];
 
   constructor(private key = process.env.COINGECKO_API_KEY) {
@@ -132,9 +134,18 @@ export class CoinGecko {
       meta: { next_cursor: string | null };
     };
     const out: Transfer[] = [];
-    for (const [from, to] of windows(days, now)) {
+    const started = Date.now();
+    const cut = (oldest: number) => {
+      this.knownSince.set(`${wallet}:${network}`, oldest);
+    };
+    windows: for (const [from, to] of windows(days, now)) {
       let cursor: string | undefined;
-      for (let page = 0; page < 20; page++) {
+      for (let page = 0; ; page++) {
+        // a very busy wallet: stop here and treat anything older as unknown, never guessed
+        if (page >= 20 || Date.now() - started > 35_000) {
+          cut(out.length ? Math.min(...out.map((t) => t.timestamp)) : to);
+          break windows;
+        }
         const r = await this.get<R>(`/onchain/networks/${network}/wallets/${wallet}/transfers`, {
           from,
           to,

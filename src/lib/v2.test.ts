@@ -107,7 +107,9 @@ describe("visa requirements", () => {
   });
   it("every official rule cites a source and a check date", () => {
     for (const r of RULES.filter((x) => x.group !== "Other")) {
-      expect(r.source).toMatch(/^https:\/\/(www\.gov\.uk|home-affairs\.ec\.europa\.eu)\//);
+      expect(r.source).toMatch(
+        /^https:\/\/(www\.gov\.uk|home-affairs\.ec\.europa\.eu|www\.canada\.ca|immi\.homeaffairs\.gov\.au|www\.immigration\.govt\.nz|studyinthestates\.dhs\.gov)\//,
+      );
       expect(r.checkedOn).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     }
     expect(ruleById("nope")).toBeUndefined();
