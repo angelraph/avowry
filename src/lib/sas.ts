@@ -38,7 +38,7 @@ import {
   serializeAttestationData,
   type Schema,
 } from "sas-lib";
-import { ATTEST_RPC, CLUSTER } from "./solana";
+import { CLUSTER, NETWORKS, rpcFor, type Network } from "./solana";
 
 export const CREDENTIAL_NAME = "Avowry";
 export const SCHEMA_NAME = "AvowryFundsStatementV2";
@@ -91,8 +91,8 @@ export function issuerKeypair(): Keypair {
   return Keypair.fromSecretKey(bytes);
 }
 
-export function connection() {
-  return new Connection(ATTEST_RPC, "confirmed");
+export function connection(n: Network = CLUSTER) {
+  return new Connection(rpcFor(n), "confirmed");
 }
 
 export async function addresses(issuer = issuerKeypair().publicKey.toBase58()) {
@@ -118,14 +118,31 @@ export function toWeb3(ix: {
   });
 }
 
-let schemaCache: { key: string; schema: Schema } | null = null;
-export async function fetchSchemaAccount(): Promise<Schema> {
+const schemaCache = new Map<string, Schema>();
+export async function fetchSchemaAccount(n: Network = CLUSTER): Promise<Schema> {
   const { schema } = await addresses();
-  if (schemaCache?.key === schema) return schemaCache.schema;
-  const info = await connection().getAccountInfo(new PublicKey(schema));
-  if (!info) throw new Error("Avowry schema not found on Solana. Run `npm run setup:issuer`.");
-  schemaCache = { key: schema, schema: getSchemaDecoder().decode(info.data) };
-  return schemaCache.schema;
+  const key = `${n}:${schema}`;
+  const hit = schemaCache.get(key);
+  if (hit) return hit;
+  const info = await connection(n).getAccountInfo(new PublicKey(schema));
+  if (!info)
+    throw new Error(
+      n === "mainnet-beta"
+        ? "Mainnet isn't switched on yet. Use devnet for now."
+        : "Avowry schema not found on devnet. Run `npm run setup:issuer`.",
+    );
+  const decoded = getSchemaDecoder().decode(info.data);
+  schemaCache.set(key, decoded);
+  return decoded;
+}
+
+/** Whether Avowry's credential and schema exist on a network, and the issuer's balance there. */
+export async function networkStatus(n: Network) {
+  const issuer = issuerKeypair().publicKey;
+  const { schema } = await addresses();
+  const conn = connection(n);
+  const [info, lamports] = await Promise.all([conn.getAccountInfo(new PublicKey(schema)), conn.getBalance(issuer)]);
+  return { network: n, ready: !!info, issuerSol: lamports / 1e9 };
 }
 
 /** One-time setup: credential + schema, signed and paid by the issuer. */
@@ -164,10 +181,10 @@ const USDC_MINT: Record<string, string> = {
   devnet: "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU",
 };
 
-async function attestationInstruction(payer: string, data: AttestationData, expiry: number) {
+async function attestationInstruction(payer: string, data: AttestationData, expiry: number, n: Network) {
   const issuer = issuerKeypair();
   const { credential, schema } = await addresses(issuer.publicKey.toBase58());
-  const schemaAccount = await fetchSchemaAccount();
+  const schemaAccount = await fetchSchemaAccount(n);
   const nonce = Keypair.generate().publicKey.toBase58();
   const [attestation] = await deriveAttestationPda({ credential: A(credential), schema: A(schema), nonce: A(nonce) });
   const ix = toWeb3(
@@ -186,10 +203,10 @@ async function attestationInstruction(payer: string, data: AttestationData, expi
 }
 
 /** Sponsored issue: Avowry signs, pays and sends. Returns once confirmed. */
-export async function issueSponsored(data: AttestationData, expiry: number) {
+export async function issueSponsored(data: AttestationData, expiry: number, n: Network = CLUSTER) {
   const issuer = issuerKeypair();
-  const { ix, attestation } = await attestationInstruction(issuer.publicKey.toBase58(), data, expiry);
-  const signature = await sendAndConfirmTransaction(connection(), new Transaction().add(ix), [issuer], {
+  const { ix, attestation } = await attestationInstruction(issuer.publicKey.toBase58(), data, expiry, n);
+  const signature = await sendAndConfirmTransaction(connection(n), new Transaction().add(ix), [issuer], {
     commitment: "confirmed",
   });
   return { attestation, signature };
@@ -199,15 +216,15 @@ export async function issueSponsored(data: AttestationData, expiry: number) {
  * Holder-paid issue: [optional USDC fee] + createAttestation. The issuer partially
  * signs as the credential authority; the holder signs as payer in their wallet.
  */
-export async function buildAttestTransaction(payer: string, data: AttestationData, expiry: number) {
-  const { ix, attestation, issuer } = await attestationInstruction(payer, data, expiry);
+export async function buildAttestTransaction(payer: string, data: AttestationData, expiry: number, n: Network = CLUSTER) {
+  const { ix, attestation, issuer } = await attestationInstruction(payer, data, expiry, n);
   const tx = new Transaction();
   const payerPk = new PublicKey(payer);
 
   const fee = Number(process.env.AVOWRY_FEE_USDC ?? 0);
   const treasury = process.env.AVOWRY_TREASURY;
   if (fee > 0 && treasury) {
-    const mint = new PublicKey(USDC_MINT[CLUSTER]);
+    const mint = new PublicKey(USDC_MINT[n]);
     const from = getAssociatedTokenAddressSync(mint, payerPk);
     const to = getAssociatedTokenAddressSync(mint, new PublicKey(treasury));
     tx.add(createAssociatedTokenAccountIdempotentInstruction(payerPk, to, new PublicKey(treasury), mint));
@@ -215,7 +232,7 @@ export async function buildAttestTransaction(payer: string, data: AttestationDat
   }
   tx.add(ix);
 
-  const { blockhash, lastValidBlockHeight } = await connection().getLatestBlockhash("confirmed");
+  const { blockhash, lastValidBlockHeight } = await connection(n).getLatestBlockhash("confirmed");
   tx.recentBlockhash = blockhash;
   tx.lastValidBlockHeight = lastValidBlockHeight;
   tx.feePayer = payerPk;
@@ -240,21 +257,21 @@ function closeInstruction(payer: string, credential: string, attestation: string
 }
 
 /** Sponsored withdrawal: Avowry closes the attestation and gets its rent back. */
-export async function revokeSponsored(attestation: string) {
+export async function revokeSponsored(attestation: string, n: Network = CLUSTER) {
   const issuer = issuerKeypair();
   const issuerAddr = issuer.publicKey.toBase58();
   const { credential } = await addresses(issuerAddr);
   const tx = new Transaction().add(closeInstruction(issuerAddr, credential, attestation, issuerAddr));
-  return sendAndConfirmTransaction(connection(), tx, [issuer], { commitment: "confirmed" });
+  return sendAndConfirmTransaction(connection(n), tx, [issuer], { commitment: "confirmed" });
 }
 
 /** Holder-paid withdrawal (for statements the holder paid for). */
-export async function buildRevokeTransaction(payer: string, attestation: string) {
+export async function buildRevokeTransaction(payer: string, attestation: string, n: Network = CLUSTER) {
   const issuer = issuerKeypair();
   const issuerAddr = issuer.publicKey.toBase58();
   const { credential } = await addresses(issuerAddr);
   const tx = new Transaction().add(closeInstruction(payer, credential, attestation, issuerAddr));
-  const { blockhash, lastValidBlockHeight } = await connection().getLatestBlockhash("confirmed");
+  const { blockhash, lastValidBlockHeight } = await connection(n).getLatestBlockhash("confirmed");
   tx.recentBlockhash = blockhash;
   tx.lastValidBlockHeight = lastValidBlockHeight;
   tx.feePayer = new PublicKey(payer);
@@ -263,6 +280,7 @@ export async function buildRevokeTransaction(payer: string, attestation: string)
 }
 
 export interface ReadResult {
+  network: Network;
   exists: boolean;
   genuineIssuer: boolean;
   data: AttestationData | null;
@@ -272,23 +290,30 @@ export interface ReadResult {
   schema: string;
 }
 
-/** Reads and decodes an attestation, and checks it was issued under Avowry's credential, schema and signer. */
-export async function readAttestation(id: string): Promise<ReadResult> {
+/**
+ * Reads and decodes an attestation, and checks it was issued under Avowry's credential,
+ * schema and signer. Without a network, it looks on mainnet first, then devnet.
+ */
+export async function readAttestation(id: string, network?: Network): Promise<ReadResult> {
   const pk = new PublicKey(id);
   const ours = await addresses();
-  const info = await connection().getAccountInfo(pk);
-  if (!info) return { exists: false, genuineIssuer: false, data: null, expiry: 0, signer: null, ...ours };
-  if (info.owner.toBase58() !== SOLANA_ATTESTATION_SERVICE_PROGRAM_ADDRESS)
-    return { exists: true, genuineIssuer: false, data: null, expiry: 0, signer: null, ...ours };
-  const att = getAttestationDecoder().decode(info.data);
-  const genuineIssuer = att.credential === ours.credential && att.schema === ours.schema && att.signer === ours.issuer;
-  const data = genuineIssuer
-    ? deserializeAttestationData<AttestationData>(await fetchSchemaAccount(), Uint8Array.from(att.data))
-    : null;
-  return { exists: true, genuineIssuer, data, expiry: Number(att.expiry), signer: att.signer, credential: ours.credential, schema: ours.schema };
+  const order = network ? [network] : NETWORKS;
+  for (const n of order) {
+    const info = await connection(n).getAccountInfo(pk);
+    if (!info) continue;
+    if (info.owner.toBase58() !== SOLANA_ATTESTATION_SERVICE_PROGRAM_ADDRESS)
+      return { network: n, exists: true, genuineIssuer: false, data: null, expiry: 0, signer: null, ...ours };
+    const att = getAttestationDecoder().decode(info.data);
+    const genuineIssuer = att.credential === ours.credential && att.schema === ours.schema && att.signer === ours.issuer;
+    const data = genuineIssuer
+      ? deserializeAttestationData<AttestationData>(await fetchSchemaAccount(n), Uint8Array.from(att.data))
+      : null;
+    return { network: n, exists: true, genuineIssuer, data, expiry: Number(att.expiry), signer: att.signer, credential: ours.credential, schema: ours.schema };
+  }
+  return { network: network ?? CLUSTER, exists: false, genuineIssuer: false, data: null, expiry: 0, signer: null, ...ours };
 }
 
 /** Lamports the issuer holds, for the health check and the low-balance warning. */
-export async function issuerBalanceSol(): Promise<number> {
-  return (await connection().getBalance(issuerKeypair().publicKey)) / 1e9;
+export async function issuerBalanceSol(n: Network = CLUSTER): Promise<number> {
+  return (await connection(n).getBalance(issuerKeypair().publicKey)) / 1e9;
 }

@@ -37,7 +37,7 @@ export default function Terms() {
 
         <h2>Availability</h2>
         <p>
-          Avowry is an early product built for a hackathon and currently records statements on Solana devnet. We may change or pause
+          Avowry is an early product built for a hackathon. It records real statements on Solana mainnet and test statements on devnet. We may change or pause
           features. We&apos;ll keep the check page working for every statement that hasn&apos;t expired.
         </p>
 

@@ -7,6 +7,7 @@ import { statementHash } from "../src/lib/engine/statement";
 import type { Statement } from "../src/lib/types";
 
 const BASE = process.argv[2] ?? "http://localhost:3000";
+const NETWORK = process.argv[3] ?? "devnet";
 const kp = nacl.sign.keyPair();
 const wallet = bs58.encode(kp.publicKey);
 const sign = (msg: string) => bs58.encode(nacl.sign.detached(new TextEncoder().encode(msg), kp.secretKey));
@@ -78,8 +79,9 @@ async function main() {
     seal: built!.seal,
     statement: s,
     declaration,
+    network: NETWORK,
   });
-  ok("issued on Solana, sponsored", issued.sponsored && !!issued.signature, issued.attestation);
+  ok(`issued on Solana ${NETWORK}, sponsored`, issued.sponsored && !!issued.signature, issued.attestation);
   ok("document hash covers statement + declaration", issued.documentHash === (await statementHash({ statement: s, declaration })));
 
   // 5. verify

@@ -258,7 +258,8 @@ export class CoinGecko {
     const seen = new Set<string>();
     await Promise.all(
       holdings
-        .filter((h) => h.valueUsd !== null && h.valueUsd > 0)
+        // dust under $1 cannot move any figure, so skip its history
+        .filter((h) => h.valueUsd !== null && h.valueUsd >= 1)
         .map(async (h) => {
           const key = h.isNative ? WRAPPED_SOL : h.address;
           if (seen.has(key)) return;

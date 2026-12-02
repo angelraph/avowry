@@ -3,7 +3,7 @@ import { openStatementSeal, assertAddress } from "@/lib/auth";
 import { statementHash } from "@/lib/engine/statement";
 import { checkDeclaration, documentHash } from "@/lib/declaration";
 import { buildAttestTransaction, issueSponsored, type AttestationData } from "@/lib/sas";
-import { CLUSTER } from "@/lib/solana";
+import { parseNetwork } from "@/lib/solana";
 import type { Declaration, Statement } from "@/lib/types";
 
 export const maxDuration = 60;
@@ -15,12 +15,14 @@ export const maxDuration = 60;
  */
 export async function POST(req: Request) {
   try {
-    const { seal, statement, declaration, payer } = (await req.json()) as {
+    const { seal, statement, declaration, payer, network } = (await req.json()) as {
       seal: string;
       statement: Statement;
       declaration: Declaration;
       payer?: string;
+      network?: string;
     };
+    const n = parseNetwork(network);
     const sealed = openStatementSeal(seal);
     const h = await statementHash(statement);
     if (sealed.h !== h) throw new Error("This statement was changed after Avowry built it.");
@@ -47,11 +49,11 @@ export async function POST(req: Request) {
     if (payer) {
       const addr = assertAddress(payer);
       if (!statement.wallets.includes(addr)) throw new Error("The paying wallet must be one of the statement's wallets.");
-      const r = await buildAttestTransaction(addr, data, statement.expiresAt);
-      return NextResponse.json({ ...r, documentHash: docHash, cluster: CLUSTER, sponsored: false });
+      const r = await buildAttestTransaction(addr, data, statement.expiresAt, n);
+      return NextResponse.json({ ...r, documentHash: docHash, cluster: n, sponsored: false });
     }
-    const r = await issueSponsored(data, statement.expiresAt);
-    return NextResponse.json({ ...r, documentHash: docHash, cluster: CLUSTER, sponsored: true });
+    const r = await issueSponsored(data, statement.expiresAt, n);
+    return NextResponse.json({ ...r, documentHash: docHash, cluster: n, sponsored: true });
   } catch (e) {
     console.error(e);
     return NextResponse.json({ error: (e as Error).message }, { status: 400 });

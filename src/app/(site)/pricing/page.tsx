@@ -53,7 +53,7 @@ export default function Pricing() {
         ))}
       </section>
       <p className="mx-auto max-w-3xl px-5 pb-20 text-center text-sm text-muted">
-        Statements are recorded on Solana devnet during the hackathon. When we move to mainnet, holders will keep paying nothing.
+        Real statements are recorded on Solana mainnet, and you can switch to devnet for free test statements. Either way, holders pay nothing.
       </p>
     </>
   );

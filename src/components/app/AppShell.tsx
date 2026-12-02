@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { Logo, LogoMark } from "@/components/brand/Logo";
+import { NetworkSwitch, useNetwork } from "./network";
 
 const NAV = [
   { href: "/app", label: "Home", icon: "M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" },
@@ -11,44 +12,62 @@ const NAV = [
   { href: "/v", label: "Verify one", icon: "M9 12l2 2 4-4M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z" },
 ];
 const MORE = [
+  { href: "/how-it-works", label: "How it works" },
   { href: "/faq", label: "Help and FAQ" },
   { href: "/security", label: "Security" },
-  { href: "/", label: "Avowry home" },
 ];
 
-function Icon({ d }: { d: string }) {
+function Icon({ d, className = "h-[18px] w-[18px]" }: { d: string; className?: string }) {
   return (
-    <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       <path d={d} />
     </svg>
   );
 }
 
-const CLUSTER = process.env.NEXT_PUBLIC_SOLANA_CLUSTER ?? "devnet";
+const BACK = "M15 18l-6-6 6-6";
 
+/** Shown only while the holder is on devnet, so nobody mistakes a test statement for a real one. */
 export function NetworkBanner() {
-  if (CLUSTER !== "devnet") return null;
+  const [n, setN] = useNetwork();
+  if (n !== "devnet") return null;
   return (
-    <div className="flex items-center justify-center gap-2 bg-navy px-4 py-1.5 text-center text-xs text-white/90">
-      <span className="rounded bg-gold px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-navy">Test network</span>
-      Statements are recorded on Solana devnet while we finish the hackathon build. Figures use live CoinGecko data.
+    <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 bg-navy px-4 py-1.5 text-center text-xs text-white/90">
+      <span className="rounded bg-gold px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-navy">Devnet</span>
+      You&apos;re making test statements on Solana devnet. Figures still use live CoinGecko data.
+      <button onClick={() => setN("mainnet-beta")} className="font-medium text-gold underline underline-offset-2">
+        Switch to mainnet
+      </button>
     </div>
   );
 }
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
+  const router = useRouter();
   const active = (href: string) => (href === "/app" ? path === "/app" : path.startsWith(href));
+  const isHome = path === "/app";
+
   return (
     <div className="min-h-screen bg-paper">
       <NetworkBanner />
       <div className="flex">
         {/* sidebar */}
         <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-rule bg-white px-3 py-5 lg:flex">
-          <Link href="/app" className="px-3">
+          <Link href="/" className="px-3" aria-label="Back to the Avowry website">
             <Logo size={24} />
           </Link>
-          <nav className="mt-8 space-y-0.5" aria-label="App">
+          <Link href="/" className="mt-4 flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm text-navy/60 hover:bg-cream/60 hover:text-navy">
+            <Icon d={BACK} className="h-4 w-4" />
+            Back to the website
+          </Link>
+
+          <div className="mt-5 px-3">
+            <p className="mb-2 text-xs font-medium text-muted">Network</p>
+            <NetworkSwitch compact />
+          </div>
+
+          <nav className="mt-6 space-y-0.5" aria-label="App">
             {NAV.map((n) => (
               <Link
                 key={n.href}
@@ -78,14 +97,33 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         <div className="min-w-0 flex-1 pb-24 lg:pb-0">
           {/* mobile top bar */}
-          <header className="sticky top-0 z-30 flex items-center justify-between border-b border-rule bg-white/95 px-4 py-3 backdrop-blur lg:hidden">
-            <Link href="/app">
-              <Logo size={22} />
-            </Link>
-            <Link href="/app/new" className="rounded-full bg-navy px-4 py-1.5 text-sm font-medium text-white">
-              New
-            </Link>
+          <header className="sticky top-0 z-30 border-b border-rule bg-white/95 backdrop-blur lg:hidden">
+            <div className="flex items-center justify-between gap-2 px-3 py-2.5">
+              <div className="flex items-center gap-1">
+                <button
+                  onClick={() => (isHome ? router.push("/") : window.history.length > 1 ? router.back() : router.push("/app"))}
+                  className="grid h-9 w-9 place-items-center rounded-full text-navy hover:bg-cream"
+                  aria-label={isHome ? "Back to the Avowry website" : "Go back"}
+                >
+                  <Icon d={BACK} className="h-5 w-5" />
+                </button>
+                <Link href="/" aria-label="Avowry website">
+                  <Logo size={20} />
+                </Link>
+              </div>
+              <NetworkSwitch compact />
+            </div>
           </header>
+
+          {/* desktop breadcrumb back link on inner pages */}
+          {!isHome && (
+            <div className="mx-auto hidden max-w-6xl px-5 pt-6 lg:block">
+              <button onClick={() => (window.history.length > 1 ? router.back() : router.push("/app"))} className="flex items-center gap-1 text-sm text-navy/60 hover:text-navy">
+                <Icon d={BACK} className="h-4 w-4" />
+                Back
+              </button>
+            </div>
+          )}
           {children}
         </div>
       </div>
@@ -106,24 +144,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 /** Light header for reviewer and holder-confirm pages. */
 export function VerifyHeader() {
   return (
-    <>
-      <NetworkBanner />
-      <header className="border-b border-rule bg-white">
-        <div className="mx-auto flex max-w-5xl items-center justify-between px-5 py-3.5">
-          <Link href="/" aria-label="Avowry home">
-            <Logo size={24} />
+    <header className="border-b border-rule bg-white">
+      <div className="mx-auto flex max-w-5xl items-center justify-between px-5 py-3.5">
+        <Link href="/" aria-label="Avowry home">
+          <Logo size={24} />
+        </Link>
+        <div className="flex items-center gap-4 text-sm">
+          <Link href="/reviewers" className="hidden text-navy/70 hover:text-navy sm:inline">
+            How checking works
           </Link>
-          <div className="flex items-center gap-4 text-sm">
-            <Link href="/reviewers" className="hidden text-navy/70 hover:text-navy sm:inline">
-              How checking works
-            </Link>
-            <Link href="/app/new" className="rounded-full border border-navy/70 px-4 py-1.5 font-medium text-navy hover:bg-cream">
-              Make your own
-            </Link>
-          </div>
+          <Link href="/app/new" className="rounded-full border border-navy/70 px-4 py-1.5 font-medium text-navy hover:bg-cream">
+            Make your own
+          </Link>
         </div>
-      </header>
-    </>
+      </div>
+    </header>
   );
 }
 

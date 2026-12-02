@@ -1,5 +1,6 @@
 // One-time setup: creates Avowry's issuer key, its SAS credential and its schema.
-// Usage: npm run setup:issuer   (devnet by default; reads/writes .env.local)
+// Usage: npm run setup:issuer                 (devnet)
+//        npm run setup:issuer -- --network mainnet   (mainnet, needs about 0.05 SOL in the issuer)
 import { existsSync, readFileSync, appendFileSync } from "node:fs";
 import { Keypair, LAMPORTS_PER_SOL, PublicKey, Transaction, sendAndConfirmTransaction } from "@solana/web3.js";
 import bs58 from "bs58";
@@ -24,14 +25,16 @@ async function main() {
   }
   // import after env is loaded
   const { issuerKeypair, connection, setupInstructions } = await import("../src/lib/sas");
-  const { CLUSTER } = await import("../src/lib/solana");
+  const { parseNetwork } = await import("../src/lib/solana");
+  const arg = process.argv.indexOf("--network");
+  const CLUSTER = parseNetwork(arg > -1 ? process.argv[arg + 1] : "devnet");
   const issuer = issuerKeypair();
-  const conn = connection();
+  const conn = connection(CLUSTER);
   console.log(`Issuer: ${issuer.publicKey.toBase58()} on ${CLUSTER}`);
 
   const bal = await conn.getBalance(issuer.publicKey);
-  if (bal < 0.05 * LAMPORTS_PER_SOL) {
-    if (CLUSTER !== "devnet") throw new Error("Fund the issuer with ~0.05 SOL, then run again.");
+  if (bal < (CLUSTER === "devnet" ? 0.05 : 0.01) * LAMPORTS_PER_SOL) {
+    if (CLUSTER !== "devnet") throw new Error(`Send at least 0.01 SOL to ${issuer.publicKey.toBase58()} on mainnet, then run this again.`);
     console.log("Requesting a devnet airdrop…");
     try {
       const sig = await conn.requestAirdrop(issuer.publicKey, LAMPORTS_PER_SOL);

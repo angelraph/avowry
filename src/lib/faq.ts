@@ -20,6 +20,10 @@ export const FAQ_GROUPS: { title: string; items: FaqItem[] }[] = [
         a: "Making and sharing a statement is free for holders. We pay the small Solana network fee to record it. Checking a statement is always free and never needs an account.",
       },
       {
+        q: "What is the difference between mainnet and devnet?",
+        a: "Mainnet is the real Solana network, so statements recorded there are the ones to send to an embassy or a bank. Devnet is Solana's free test network, handy for trying Avowry out. Both use the same live prices. You pick one with the switch in the app, and the check page finds a statement on either.",
+      },
+      {
         q: "Do I need to be technical?",
         a: "No. If you can connect a wallet like Phantom or Solflare and tap Sign, you can make a statement in about two minutes. The person checking it doesn't need to know anything about crypto at all.",
       },

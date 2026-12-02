@@ -53,8 +53,10 @@ export function summarySentence(s: Statement, opts: { code?: boolean } = {}): st
   const reqCoversFloor = s.requirement?.verdict === "meets" && s.requirement.daysRequired > 0;
   if (!reqCoversFloor)
     parts.push(`At least ${m(s.seasoning.floorFiat, f)} was held every day for the last ${s.seasoning.days} days.`);
-  const explained = Math.round(((bought + held) / total) * 100);
-  parts.push(`${explained}% of today's value was bought on-chain or held before this period.`);
+  if (s.totals.marketUsd > 0) {
+    const explained = Math.round(((bought + held) / total) * 100);
+    parts.push(`${explained}% of today's value was bought on-chain or held before this period.`);
+  }
   // ignore rounding-level amounts: under $10 or under 0.5% of the total
   const unnamed = s.provenance.unexplainedInflowsUsd;
   if (unnamed >= 10 && unnamed / total >= 0.005) {

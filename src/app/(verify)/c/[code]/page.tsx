@@ -2,7 +2,7 @@
 
 import { use, useEffect, useState } from "react";
 import { useWallet } from "@solana/wallet-adapter-react";
-import { WalletMultiButton } from "@solana/wallet-adapter-react-ui";
+import { WalletButton } from "@/components/app/WalletPicker";
 import bs58 from "bs58";
 import { postJson } from "@/lib/client";
 
@@ -67,7 +67,7 @@ export default function ConfirmPage({ params }: { params: Promise<{ code: string
           </div>
           <pre className="whitespace-pre-wrap rounded-lg border border-rule bg-paper p-4 font-mono text-xs leading-relaxed">{ch.message}</pre>
           <div className="flex flex-wrap items-center gap-3">
-            <WalletMultiButton />
+            <WalletButton />
             {publicKey && (
               <button onClick={confirm} disabled={busy} className="h-11 rounded-lg bg-seal px-5 font-medium text-white disabled:opacity-50">
                 {busy ? "Waiting for your wallet…" : "Sign to confirm"}

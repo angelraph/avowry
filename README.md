@@ -65,6 +65,9 @@ The builder has a **Show the CoinGecko calls behind this** toggle that lists eve
 * **Verification:** the check page only accepts records issued under Avowry's credential, schema and signer, then compares fingerprints and checks the declaration and wallet commitment in the browser.
 * **Live confirmation:** the holder signs a short challenge, and the reviewer's browser checks the signature itself (`src/lib/challenge.ts`).
 * **Withdrawal:** closes the attestation, and the rent comes back.
+* **Mainnet and devnet:** a switch in the app chooses where new statements are recorded. Mainnet is for real statements, devnet is free for testing. The same credential and schema addresses exist on both, and the check page finds a statement on either network by itself.
+* **Wallets:** Phantom, Solflare, Backpack, Coinbase Wallet, Trust, Ledger and any other Wallet Standard wallet. Installed wallets are marked as installed, and on a phone the picker opens Avowry inside the Phantom or Solflare app.
+* **Native SOL history:** read through the Helius enhanced transactions API when a Helius RPC URL is set (100 transactions per call), with plain Solana RPC as the fallback.
 
 ## Safe and private by design
 
@@ -94,6 +97,7 @@ cd avowry
 npm install
 cp .env.example .env.local      # add COINGECKO_API_KEY and AVOWRY_SECRET
 npm run setup:issuer            # creates the issuer key, SAS credential and schema on devnet
+npm run setup:issuer -- --network mainnet   # the same on mainnet, once the issuer holds about 0.01 SOL
 npm run dev                     # http://localhost:3000
 ```
 
@@ -106,12 +110,16 @@ npm test                         # unit tests: engine, visa rules, asset classes
 npm run typecheck
 npm run build
 npx tsx scripts/e2e.ts           # full flow against a running server, on devnet
+npx tsx scripts/e2e.ts http://localhost:3000 mainnet   # the same on mainnet (withdraws at the end, so the rent comes back)
+npm run sweep -- --to <your wallet> --network mainnet  # send the issuer's spare SOL back to you
 npx tsx scripts/live-check.ts <wallet> 28 gbp uk-student-london
 ```
 
 ### Environment
 
-See `.env.example`. The CoinGecko key and the issuer key are only read on the server and never reach the browser. For live checks across several server instances (as on Vercel), connect a free Upstash Redis database; without it, live checks use memory, which is fine for one server.
+See `.env.example`. The CoinGecko key and the issuer key are only read on the server and never reach the browser. For live checks across several server instances (as on Vercel), connect an Upstash Redis database through the Vercel Marketplace; the app reads its KV_REST_API_URL and KV_REST_API_TOKEN. Without it, live checks use memory, which is fine for one server. Set SOLANA_RPC_URL to a Helius URL for fast, complete native SOL history.
+
+The issuer key is a normal Solana private key. You can import it into Phantom or Solflare to see its balance, and `npm run sweep` sends spare SOL back to any address you choose. Keep only a small balance in it.
 
 ## Project layout
 
@@ -130,7 +138,7 @@ scripts              issuer setup, live data check, end to end test
 * CoinGecko's balance endpoint returns a wallet's 50 largest holdings. The statement says so when it applies.
 * Very busy wallets: only the most recent native SOL transactions are read. The statement says so.
 * The holder's name is declared, not checked against ID. Reviewers are told to compare it with the passport.
-* Statements are recorded on Solana devnet during the hackathon.
+* Mainnet statements lock about 0.002 SOL of rent each, paid by Avowry and returned when a statement is withdrawn.
 * A statement is evidence for a reviewer to weigh. It isn't a bank letter or financial advice.
 
 Data by CoinGecko API.

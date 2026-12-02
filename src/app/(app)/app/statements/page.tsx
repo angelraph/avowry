@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useWallet } from "@solana/wallet-adapter-react";
-import { WalletMultiButton } from "@solana/wallet-adapter-react-ui";
+import { WalletButton } from "@/components/app/WalletPicker";
 import bs58 from "bs58";
 import { forget, markWithdrawn, useNowSeconds, useSaved, type SavedStatement } from "@/lib/saved";
 import { makeStatementPdf } from "@/lib/pdf";
@@ -62,7 +62,7 @@ export default function StatementsPage() {
           <h1 className="font-display text-3xl font-medium text-navy sm:text-4xl">My statements</h1>
           <p className="mt-1 text-sm text-muted">Kept in this browser only. We don&apos;t store your statements anywhere else.</p>
         </div>
-        <WalletMultiButton />
+        <WalletButton />
       </div>
 
       {msg && <p className={`mt-6 rounded-xl p-4 text-sm ${msg.ok ? "bg-seal-soft text-seal" : "bg-bad-soft text-bad"}`}>{msg.text}</p>}

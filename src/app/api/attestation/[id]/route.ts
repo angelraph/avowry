@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { PublicKey } from "@solana/web3.js";
 import { readAttestation } from "@/lib/sas";
-import { CLUSTER } from "@/lib/solana";
 
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -22,7 +21,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     return NextResponse.json({
       attestation: id,
       exists: true,
-      cluster: CLUSTER,
+      cluster: r.network,
       hash: d.document_hash,
       fiat: d.fiat,
       marketFiat: d.market_fiat,

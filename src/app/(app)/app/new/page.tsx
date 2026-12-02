@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useWallet } from "@solana/wallet-adapter-react";
-import { WalletMultiButton } from "@solana/wallet-adapter-react-ui";
+import { WalletButton } from "@/components/app/WalletPicker";
 import bs58 from "bs58";
 import { StatementView } from "@/components/StatementView";
 import { RequirementPicker } from "@/components/RequirementPicker";
@@ -13,6 +13,7 @@ import { makeStatementPdf } from "@/lib/pdf";
 import { ruleById, type RequirementInput } from "@/lib/requirements";
 import type { Declaration, Purpose } from "@/lib/types";
 import { saveStatement, markWithdrawn } from "@/lib/saved";
+import { useNetwork, NETWORK_LABEL } from "@/components/app/network";
 import { money } from "@/lib/format";
 
 type Proven = { address: string; proof: string };
@@ -28,6 +29,7 @@ function purposeOf(r: RequirementInput | null): Purpose {
 
 export default function BuildPage() {
   const { publicKey, signMessage } = useWallet();
+  const [network] = useNetwork();
   const [proven, setProven] = useState<Proven[]>([]);
   const [fiat, setFiat] = useState("gbp");
   const [requirement, setRequirement] = useState<RequirementInput | null>({ ruleId: "uk-student-london", months: 9, currency: "gbp" });
@@ -145,6 +147,7 @@ export default function BuildPage() {
         seal: built.seal,
         statement: built.statement,
         declaration,
+        network,
       });
       const verifyUrl = `${window.location.origin}/v/${r.attestation}`;
       setIssued({ ...r, verifyUrl });
@@ -206,7 +209,7 @@ export default function BuildPage() {
 
       <Step n={1} title="Prove the wallets are yours" done={proven.length > 0}>
         <div className="flex flex-wrap items-center gap-3">
-          <WalletMultiButton />
+          <WalletButton />
           {current && !alreadyProven && (
             <button onClick={prove} disabled={!!busy} className="h-11 rounded-lg border border-ink px-4 font-medium disabled:opacity-50">
               Prove {short(current)} (free signature)
@@ -393,7 +396,8 @@ export default function BuildPage() {
                     <p className="text-sm text-muted">
                       Avowry records the statement&apos;s fingerprint and headline figures on Solana and signs as the issuer.
                       Avowry pays the network fee. Your wallet addresses are not written on-chain, only a sealed fingerprint of
-                      them. Valid for 30 days.
+                      them. Valid for 30 days.{" "}
+                      <b className="text-navy">This statement will be recorded on Solana {NETWORK_LABEL[network].toLowerCase()}.</b>
                     </p>
                     <button onClick={issue} disabled={!!busy || !allSigned} className="mt-4 rounded-lg bg-seal px-5 py-3 font-medium text-white disabled:opacity-40">
                       Issue and record on Solana
