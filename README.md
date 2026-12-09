@@ -40,9 +40,13 @@ A wallet screenshot proves nothing. A tax report answers a different question. S
 * **Live app:** see the deployment link on the submission.
 * **No wallet?** Open *Make a statement* and pick a sample (Saver, Investor or Trader). It builds a real statement from a public wallet, clearly marked as a preview that can't be issued.
 
-| Statement builder | Reviewer check |
+| First run: three plain steps | Worst month of the past year, against the rule |
 |---|---|
-| ![Builder](docs/screenshot-build.jpg) | ![Check](docs/screenshot-verify.jpg) |
+| ![First-run guide](docs/screenshot-guide.jpg) | ![Worst-month check](docs/screenshot-stress.jpg) |
+
+| Reviewer check |
+|---|
+| ![Check](docs/screenshot-verify.jpg) |
 
 ## How Avowry compares
 
