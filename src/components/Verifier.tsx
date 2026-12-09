@@ -248,6 +248,7 @@ export function Verifier({ id, doc: given, hideDrop }: { id: string; doc?: Seale
                   <div className="space-y-2 text-sm">
                     <p>Ask the holder to scan this with their phone wallet, or send them:</p>
                     <p className="font-mono text-xs break-all">{challenge.url}</p>
+                    <p className="text-xs text-muted">Posted on X or opened in a wallet, this link becomes a Solana Blink the holder can sign right there.</p>
                     <p>
                       Code: <span className="font-mono text-lg tracking-widest">{challenge.code}</span>
                     </p>

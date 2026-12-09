@@ -2,6 +2,7 @@ import Link from "next/link";
 import { HeroVisual } from "@/components/site/HeroVisual";
 import { MarketTicker } from "@/components/site/LiveMarket";
 import { LiveGrid } from "@/components/site/LiveGrid";
+import { FeedbackTotals } from "@/components/site/FeedbackTotals";
 import { Reveal, TextReveal } from "@/components/site/motion";
 import { Faq } from "@/components/site/Faq";
 import { ArrowLink, Eyebrow } from "@/components/site/ui";
@@ -263,6 +264,8 @@ export default function Home() {
           </Reveal>
         ))}
       </section>
+
+      <FeedbackTotals />
 
       {/* faq */}
       <section className="bg-white">

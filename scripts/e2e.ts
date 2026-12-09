@@ -155,6 +155,29 @@ async function main() {
   const done = await get<{ confirmation: { wallet: string } | null }>(`/api/challenge/${ch.code}`);
   ok("holder confirmed live", done.body.confirmation?.wallet === wallet);
 
+  // 8. Solana Blinks: the same live check, signed from a Blink client (base64 signature)
+  const rules = await get<{ rules: { pathPattern: string }[] }>("/actions.json");
+  ok("actions.json lists the Blinks", rules.body.rules.some((r) => r.pathPattern === "/c/*"));
+  const sb = await get<{ title: string; disabled?: boolean }>(`/api/actions/statement/${issued.attestation}`);
+  ok("statement Blink", sb.status === 200 && sb.body.title.includes("genuine"), sb.body.title);
+  const rb = await get<{ title: string }>(`/api/actions/request/${rq.code}`);
+  ok("request Blink", rb.status === 200 && rb.body.title.includes("E2E Lettings"));
+  const ch2 = await post<{ code: string }>("/api/challenge", { attestation: issued.attestation, label: "Blink desk" });
+  const blink = await get<{ label: string; links?: { actions: { href: string }[] } }>(`/api/actions/confirm/${ch2.code}`);
+  ok("confirm Blink offers signing", blink.body.label === "Sign to confirm" && !!blink.body.links?.actions[0]);
+  let outsider = false;
+  try {
+    await post(`/api/actions/confirm/${ch2.code}`, { account: bs58.encode(nacl.sign.keyPair().publicKey) });
+  } catch {
+    outsider = true;
+  }
+  ok("confirm Blink refuses a wallet outside the statement", outsider);
+  const toSign = await post<{ type: string; data: string; links: { next: { href: string } } }>(`/api/actions/confirm/${ch2.code}`, { account: wallet });
+  const b64 = Buffer.from(nacl.sign.detached(new TextEncoder().encode(toSign.data), kp.secretKey)).toString("base64");
+  const fin = await post<{ type: string }>(toSign.links.next.href, { account: wallet, signature: b64, data: toSign.data });
+  const done2 = await get<{ confirmation: { wallet: string } | null }>(`/api/challenge/${ch2.code}`);
+  ok("holder confirmed through the Blink", toSign.type === "message" && fin.type === "completed" && done2.body.confirmation?.wallet === wallet);
+
   // KEEP=1 leaves the statement issued, to look at its check page
   if (process.env.KEEP) {
     console.log(`\nKept: ${BASE}/v/${issued.attestation}`);

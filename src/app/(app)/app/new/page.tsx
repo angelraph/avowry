@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useWallet } from "@solana/wallet-adapter-react";
 import { WalletButton } from "@/components/app/WalletPicker";
 import { FirstRun } from "@/components/FirstRun";
+import { ShortfallHelp } from "@/components/ShortfallHelp";
 import bs58 from "bs58";
 import { StatementView } from "@/components/StatementView";
 import { RequirementPicker } from "@/components/RequirementPicker";
@@ -13,7 +14,7 @@ import { declarationMessage, cleanName } from "@/lib/declaration";
 import { makeStatementPdf } from "@/lib/pdf";
 import { ruleById, type RequirementInput } from "@/lib/requirements";
 import type { Declaration, Purpose } from "@/lib/types";
-import { saveStatement, markWithdrawn } from "@/lib/saved";
+import { saveStatement, markWithdrawn, loadSaved } from "@/lib/saved";
 import { useNetwork, NETWORK_LABEL } from "@/components/app/network";
 import { money } from "@/lib/format";
 import { LANGS, type Lang } from "@/lib/i18n";
@@ -152,6 +153,17 @@ export default function BuildPage() {
     // starting a fetch on mount is the intent here
     // eslint-disable-next-line react-hooks/set-state-in-effect
     if (key && SAMPLES.some((x) => x.key === key)) sample(key);
+    // /app/new?renew=ATTESTATION: same settings as a statement made in this browser
+    const renew = q.get("renew");
+    const prev = renew ? loadSaved().find((x) => x.attestation === renew)?.settings : undefined;
+    if (prev) {
+      setRequirement(prev.requirement);
+      setFiat(prev.fiat);
+      setDays(prev.seasoningDays);
+      setDisclosure(prev.disclosure);
+      setLang(prev.reviewerLanguage as Lang);
+      setNotice("Same settings as your earlier statement. Prove your wallets and build to renew it with today's figures.");
+    }
     // /app/new?request=CODE: a reviewer asked for this statement, so fill in what they need
     const code = q.get("request");
     if (code)
@@ -212,6 +224,7 @@ export default function BuildPage() {
         title: st.requirement?.title ?? "Statement of funds",
         headline: `${money(st.seasoning.floorFiat, st.fiat)} held every day`,
         verdict: st.requirement?.verdict ?? null,
+        settings: { requirement, fiat, seasoningDays: days, disclosure, reviewerLanguage: lang, network },
         doc: { statement: st, declaration },
       });
     });
@@ -425,6 +438,8 @@ export default function BuildPage() {
               ))}
             </div>
           )}
+
+          {!issued && <ShortfallHelp s={built.statement} input={requirement} />}
 
           <StatementView s={built.statement} summary={built.summary} preview={built.preview} declaration={issued ? declaration : null} />
 

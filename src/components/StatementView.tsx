@@ -75,15 +75,13 @@ export function RequirementBanner({ s }: { s: Statement }) {
   const tone =
     r.verdict === "meets"
       ? "bg-seal-soft text-seal"
-      : r.verdict === "short"
-        ? "bg-bad-soft text-bad"
-        : "bg-warn-soft text-warn";
-  const icon = r.verdict === "meets" ? "✓" : r.verdict === "short" ? "✕" : "!";
+      : "bg-warn-soft text-warn";
+  const icon = r.verdict === "meets" ? "✓" : "!";
   const heading =
     r.verdict === "meets"
       ? "Meets the funds rule"
       : r.verdict === "short"
-        ? "Does not meet the funds rule yet"
+        ? "Not enough for this rule yet"
         : r.verdict === "too_recent"
           ? "Enough money, not held long enough yet"
           : "No fixed amount for this visa";

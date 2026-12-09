@@ -149,6 +149,17 @@ export function RequestDesk() {
                     {copied === "applicant" ? "Copied" : "Copy"}
                   </button>
                 </div>
+                <p className="mt-1.5 text-xs text-muted">
+                  Posted on X, it shows as a Solana Blink with a &ldquo;Make my statement&rdquo; button.{" "}
+                  <a
+                    className="underline"
+                    target="_blank"
+                    rel="noreferrer"
+                    href={`https://x.com/intent/tweet?text=${encodeURIComponent(`Proof of funds request: ${created.title}`)}&url=${encodeURIComponent(created.applicant)}`}
+                  >
+                    Post it on X
+                  </a>
+                </p>
               </div>
               <div>
                 <p className="text-sm font-medium text-navy">2. Keep this private link to see the answer</p>

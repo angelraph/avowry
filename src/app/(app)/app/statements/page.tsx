@@ -10,6 +10,9 @@ import { makeStatementPdf } from "@/lib/pdf";
 import { postJson } from "@/lib/client";
 import { summarySentence, day, short } from "@/lib/format";
 import { Feedback } from "@/components/Feedback";
+import { HolderWatch } from "@/components/HolderWatch";
+
+const RENEW_DAYS = 5;
 
 export default function StatementsPage() {
   const { publicKey, signMessage } = useWallet();
@@ -81,6 +84,9 @@ export default function StatementsPage() {
             const total = s.expiresAt - s.issuedAt;
             const left = Math.max(0, s.expiresAt - now);
             const status = s.withdrawn ? "Withdrawn" : left === 0 ? "Expired" : "Active";
+            const daysLeft = Math.ceil(left / 86400);
+            const renewSoon = status === "Expired" || (status === "Active" && daysLeft <= RENEW_DAYS);
+            const renewHref = s.settings ? `/app/new?renew=${s.attestation}` : "/app/new";
             return (
               <article key={s.attestation} className="rounded-2xl border border-rule bg-white p-5">
                 <div className="flex items-start justify-between gap-3">
@@ -104,6 +110,17 @@ export default function StatementsPage() {
                       {Math.ceil(left / 86400)} days left · expires {day(s.expiresAt)}
                     </p>
                   </>
+                )}
+                {status === "Active" && <HolderWatch id={s.attestation} />}
+                {renewSoon && (
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-cream px-3 py-2 text-xs">
+                    <span className="text-ink">
+                      {status === "Expired" ? "This statement has expired." : `Expires in ${daysLeft} day${daysLeft > 1 ? "s" : ""}.`} Still waiting on a decision? Renew it with today&apos;s figures.
+                    </span>
+                    <Link href={renewHref} className="rounded-full bg-gold px-3 py-1 font-medium text-navy">
+                      Renew
+                    </Link>
+                  </div>
                 )}
                 <p className="mt-3 text-xs text-muted">
                   Issued {day(s.issuedAt)} · <span className="font-mono">{short(s.attestation)}</span>

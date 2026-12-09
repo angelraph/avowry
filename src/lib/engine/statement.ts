@@ -186,7 +186,9 @@ export function buildStatement(input: BuildInput): Statement {
     const daily = seasoning.series.map((_, i) =>
       accepted.reduce((sum, cls) => sum + (seasoning.byGroup[cls]?.[i] ?? 0), 0),
     );
-    requirement = evaluateRequirement({ ...input.requirement, accepted }, daily, input.usdToRequirement ?? usdToFiat);
+    const usdToRule = input.usdToRequirement ?? usdToFiat;
+    const evaluated = evaluateRequirement({ ...input.requirement, accepted }, daily, usdToRule);
+    requirement = evaluated ? { ...evaluated, usdToRule } : null;
   }
 
   const stressItems: StressItem[] = counted.map((h) => ({

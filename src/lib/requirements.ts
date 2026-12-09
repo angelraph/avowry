@@ -38,6 +38,31 @@ const EU_NAME = "European Commission, Reference amounts for crossing the externa
 const EU_CHECKED = "2026-12-02";
 const clamp = (n: number | undefined, lo: number, hi: number, d: number) => Math.min(hi, Math.max(lo, Math.round(n ?? d)));
 
+/** A Schengen short-stay rule from the EU table: a daily rate, or a custom formula on the number of days. */
+function perDay(
+  id: string,
+  title: string,
+  currency: string,
+  rate: number,
+  total: (days: number) => number = (d) => rate * d,
+  words: (days: number) => string = (d) => `${currency === "eur" ? "€" : currency.toUpperCase() + " "}${rate.toLocaleString("en")} a day for ${d} day(s).`,
+): Rule {
+  const days = (i: RequirementInput) => clamp(i.days, 1, 90, 14);
+  return {
+    id,
+    group: "Schengen",
+    title,
+    currency,
+    daysRequired: 0,
+    source: EU_TABLE,
+    sourceName: EU_NAME,
+    checkedOn: "2026-12-10",
+    needs: ["days"],
+    amount: (i) => total(days(i)),
+    note: (i) => words(days(i)),
+  };
+}
+
 export const RULES: Rule[] = [
   {
     id: "uk-student-london",
@@ -208,6 +233,47 @@ export const RULES: Rule[] = [
     amount: (i) => (i.accommodation === "hosted" ? 45 : 95) * clamp(i.days, 1, 90, 14),
     note: (i) => `€45 a day staying with a private individual, €95 a day at a hotel. ${clamp(i.days, 1, 90, 14)} day(s).`,
   },
+  // Added 10 Dec 2026 from the same EU table (dated 8 June 2026), adult rates only.
+  // Left out on purpose: Austria, Cyprus, Finland (case by case), Bulgaria, Liechtenstein
+  // and Norway (wording too loose to compute), Iceland (ISK has no CoinGecko rate).
+  {
+    id: "schengen-hr",
+    group: "Schengen",
+    title: "Croatia, short stay",
+    currency: "eur",
+    daysRequired: 0,
+    source: EU_TABLE,
+    sourceName: EU_NAME,
+    checkedOn: "2026-12-10",
+    needs: ["days", "accommodation"],
+    amount: (i) => (i.accommodation === "none" ? 70 : 30) * clamp(i.days, 1, 90, 14),
+    note: (i) =>
+      `€70 a day, or €30 a day with a certified letter of guarantee from Croatia, a tourist booking or a similar document. ${clamp(i.days, 1, 90, 14)} day(s).`,
+  },
+  perDay("schengen-cz", "Czechia, short stay", "czk", 0, (d) => (d <= 30 ? 1565 * d : 46950 + 6260 * Math.floor(d / 30)), (d) =>
+    d <= 30 ? `CZK 1,565 a day for ${d} day(s), for stays up to 30 days.` : `CZK 46,950 plus CZK 6,260 for each whole month, for stays over 30 days (${d} days).`,
+  ),
+  perDay("schengen-dk", "Denmark, short stay", "dkk", 350),
+  perDay("schengen-ee", "Estonia, short stay", "eur", 70),
+  perDay("schengen-gr", "Greece, short stay", "eur", 50, (d) => (d <= 5 ? 300 : 50 * d), (d) =>
+    d <= 5 ? "€300 for a stay of up to 5 days." : `€50 a day for ${d} day(s).`,
+  ),
+  perDay("schengen-hu", "Hungary, short stay", "eur", 40),
+  perDay("schengen-lv", "Latvia, short stay", "eur", 14, (d) => (d > 30 ? Math.max(14 * d, 700) : 14 * d), (d) =>
+    d > 30 ? `€14 a day for ${d} days, and no less than €700 for stays over 30 days.` : `€14 a day for ${d} day(s).`,
+  ),
+  perDay("schengen-lt", "Lithuania, short stay", "eur", 50),
+  perDay("schengen-lu", "Luxembourg, short stay", "eur", 67),
+  perDay("schengen-mt", "Malta, short stay", "eur", 48),
+  perDay("schengen-pl", "Poland, short stay", "pln", 75, (d) => (d <= 4 ? 300 : 75 * d), (d) =>
+    d <= 4 ? "PLN 300 for a stay of up to 4 days." : `PLN 75 a day for ${d} days.`,
+  ),
+  perDay("schengen-ro", "Romania, short stay", "eur", 50, (d) => Math.max(50 * d, 500), (d) => `€50 a day for ${d} day(s), and no less than €500 in total.`),
+  perDay("schengen-sk", "Slovakia, short stay", "eur", 56),
+  perDay("schengen-si", "Slovenia, short stay", "eur", 70),
+  perDay("schengen-se", "Sweden, short stay", "sek", 700),
+  perDay("schengen-ch", "Switzerland, short stay", "chf", 100),
+
   {
     id: "canada-study",
     group: "Study",

@@ -111,6 +111,14 @@ export const FAQ_GROUPS: { title: string; items: FaqItem[] }[] = [
         a: "Press “Ask the holder to confirm now” on the check page. The holder scans a code with their phone wallet and signs a short message. Your page turns green within seconds, and the signature is checked in your own browser.",
       },
       {
+        q: "Will I know if the money moves after I accept the statement?",
+        a: "Yes. Avowry checks the same wallets once a day while the statement is valid. If the funds fall below your rule, your private request page shows a warning at the top, and the check page shows the exact day.",
+      },
+      {
+        q: "Can I share an Avowry link on X?",
+        a: "Yes. Avowry links work as Solana Blinks: a statement link shows whether it is genuine and still held, a request link has a Make my statement button, and a live check lets the holder sign right there. None of them can ask for a transaction.",
+      },
+      {
         q: "Is this a bank statement?",
         a: "No. It's independent evidence built from public blockchain records and market data, sealed so it can't be edited. Like any document, you decide how much weight to give it. The name on it is declared by the holder, so compare it with their ID.",
       },

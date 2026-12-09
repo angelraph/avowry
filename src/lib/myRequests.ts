@@ -55,4 +55,5 @@ export function useMyRequests(): MyRequest[] {
 
 /** The private tracking link. The key sits after "#", so browsers never send it to any server. */
 export const trackingUrl = (origin: string, code: string, key: string) => `${origin}/r/${code}#k=${key}`;
-export const applicantUrl = (origin: string, code: string) => `${origin}/app/new?request=${code}`;
+/** Short link for the applicant. Opens the builder filled in, and unfurls as a Solana Blink on X. */
+export const applicantUrl = (origin: string, code: string) => `${origin}/a/${code}`;

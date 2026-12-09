@@ -7,7 +7,8 @@ import { requestAmount, requestLines, requestTitle } from "@/lib/requestText";
 import { applicantUrl } from "@/lib/myRequests";
 import { makeStatementPdf } from "@/lib/pdf";
 import { documentHash } from "@/lib/declaration";
-import { day } from "@/lib/format";
+import { day, money } from "@/lib/format";
+import type { PublicWatch } from "@/lib/watchDays";
 import type { SealedDocument } from "@/lib/types";
 import type { RequirementInput } from "@/lib/requirements";
 
@@ -31,6 +32,18 @@ export function RequestTracker({ code }: { code: string }) {
   const [state, setState] = useState<State | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [watch, setWatch] = useState<PublicWatch | null>(null);
+  const attestation = state?.owner ? state.fulfilment?.attestation : undefined;
+
+  // funds-moved alert: the same daily check the public page shows, surfaced here first
+  useEffect(() => {
+    if (!attestation) return;
+    fetch(`/api/attestation/${attestation}/watch`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => setWatch(j?.watching ? j : null))
+      .catch(() => setWatch(null));
+  }, [attestation]);
+  const moved = watch?.summary.status === "dropped" && watch.rule ? watch : null;
 
   useEffect(() => {
     let stop = false;
@@ -97,8 +110,8 @@ export function RequestTracker({ code }: { code: string }) {
             </ul>
           </div>
           {owner && (
-            <span className={`rounded-full px-3 py-1.5 text-sm font-medium ${f ? "bg-seal-soft text-seal" : "bg-rule text-muted"}`}>
-              {f ? `Statement received ${day(f.at)}` : "Waiting for the applicant"}
+            <span className={`rounded-full px-3 py-1.5 text-sm font-medium ${moved ? "bg-warn-soft text-warn" : f ? "bg-seal-soft text-seal" : "bg-rule text-muted"}`}>
+              {moved ? "Funds fell after issue" : f ? `Statement received ${day(f.at)}` : "Waiting for the applicant"}
             </span>
           )}
         </div>
@@ -129,6 +142,18 @@ export function RequestTracker({ code }: { code: string }) {
           </div>
         )}
       </section>
+
+      {owner && f && moved && (
+        <div className="rounded-2xl border-2 border-warn bg-warn-soft p-5" role="alert">
+          <p className="font-display text-xl font-medium text-navy">The funds fell below your rule after the statement was issued</p>
+          <p className="mt-1 text-sm text-ink">
+            On {day(moved.summary.firstDropDay!)} the accepted assets in the statement&apos;s wallets dropped below{" "}
+            {money(moved.rule!.requiredAmount, moved.rule!.currency)}. Latest check:{" "}
+            {money(moved.days[moved.days.length - 1].ruleAmount ?? 0, moved.rule!.currency)}. The money may have been moved or lost value. You may want to
+            ask the applicant before you decide.
+          </p>
+        </div>
+      )}
 
       {owner && f && (
         <>

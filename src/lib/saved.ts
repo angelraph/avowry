@@ -4,6 +4,17 @@
 
 import { useMemo, useSyncExternalStore } from "react";
 import type { SealedDocument } from "./types";
+import type { RequirementInput } from "./requirements";
+
+/** What the holder chose when building, so "Renew" can rebuild the same statement. */
+export interface StatementSettings {
+  requirement: RequirementInput | null;
+  fiat: string;
+  seasoningDays: 28 | 60 | 90 | 184;
+  disclosure: "totals" | "itemised";
+  reviewerLanguage: string;
+  network?: string;
+}
 
 export interface SavedStatement {
   attestation: string;
@@ -17,6 +28,7 @@ export interface SavedStatement {
   headline: string; // e.g. "£15,940 held every day"
   verdict: string | null;
   withdrawn?: boolean;
+  settings?: StatementSettings;
   doc: SealedDocument;
 }
 

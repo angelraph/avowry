@@ -178,6 +178,8 @@ export interface RequirementResult {
   source: string; // official URL
   checkedOn: string; // ISO date the figure was last checked against the source
   note: string;
+  /** Units of the rule currency per US dollar, as used for this check. */
+  usdToRule?: number;
 }
 
 export interface Statement {
