@@ -127,6 +127,19 @@ async function main() {
   }
   ok("live re-check refuses a wrong wallet list", badSalt);
 
+  // 6b. price-fall check is part of the signed statement; Still held starts at issue
+  ok("price-fall check is in the statement", "stress" in s);
+  const watch = await get<{ watching: boolean; days: unknown[]; summary: { checkedDays: number } }>(`/api/attestation/${issued.attestation}/watch`);
+  ok("Still held record started at issue", watch.body.watching === true && watch.body.days.length >= 1, `${watch.body.summary?.checkedDays} day(s)`);
+  ok("Still held never exposes the wallets", !JSON.stringify(watch.body).includes(wallet));
+  const cronOpen = await fetch(BASE + "/api/cron/watch");
+  ok("daily run refuses callers without the secret", cronOpen.status === 401);
+  const CRON = process.env.CRON_SECRET;
+  if (CRON) {
+    const run = await fetch(BASE + "/api/cron/watch", { headers: { authorization: `Bearer ${CRON}` } }).then((r) => r.json());
+    ok("daily run accepts the scheduler", typeof run.checked === "number", JSON.stringify(run));
+  }
+
   // 7. live confirmation
   const ch = await post<{ code: string; message: string }>("/api/challenge", { attestation: issued.attestation, label: "UKVI test desk" });
   const pending = await get<{ confirmation: unknown }>(`/api/challenge/${ch.code}`);
@@ -142,6 +155,12 @@ async function main() {
   const done = await get<{ confirmation: { wallet: string } | null }>(`/api/challenge/${ch.code}`);
   ok("holder confirmed live", done.body.confirmation?.wallet === wallet);
 
+  // KEEP=1 leaves the statement issued, to look at its check page
+  if (process.env.KEEP) {
+    console.log(`\nKept: ${BASE}/v/${issued.attestation}`);
+    return;
+  }
+
   // 8. withdraw
   const proof2 = await (async () => {
     const c2 = await post<{ message: string; token: string }>("/api/auth/challenge", { address: wallet });
@@ -151,6 +170,11 @@ async function main() {
   ok("withdrawn", !!rv.signature);
   const gone = await get(`/api/attestation/${issued.attestation}`);
   ok("verifier shows it gone", gone.status === 404);
+  if (CRON) {
+    await fetch(BASE + "/api/cron/watch", { headers: { authorization: `Bearer ${CRON}` } });
+    const after = await get<{ watching: boolean }>(`/api/attestation/${issued.attestation}/watch`);
+    ok("daily run stops watching a withdrawn statement", after.body.watching === false);
+  }
 
   console.log(`\nDone in ${((Date.now() - t0) / 1000).toFixed(1)}s`);
 }

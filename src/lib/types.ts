@@ -19,6 +19,8 @@ export interface Holding {
   exchangeDepthUsd?: number | null; // $ sellable within 2% on exchanges (CoinGecko tickers)
   avgBuyUsd?: number | null; // average buy price from CoinGecko wallet PnL
   risk?: TokenRisk | null; // from CoinGecko token info, for small tokens
+  /** Average price across every tokenized version of the same stock or fund (CoinGecko RWA markets). */
+  tokenizedAvgUsd?: number | null;
   coingeckoId: string | null;
   isNative: boolean;
   /** True when no daily history exists (e.g. native ETH), so it only counts toward today. */
@@ -31,6 +33,8 @@ export interface Holding {
 export interface TokenRisk {
   gtScore: number | null; // GeckoTerminal score, 0 to 100
   flags: string[]; // plain-English warnings
+  /** Share of supply held by the 10 largest wallets, in percent (CoinGecko top holders). */
+  top10Pct?: number | null;
 }
 
 /** SPL token transfer from /onchain/networks/solana/wallets/{a}/transfers. */
@@ -138,6 +142,20 @@ export interface StatementHolding {
   origins: ProvenanceShare[];
   costBasisUsd: number | null; // amount held x average buy price, when the wallet bought it
   risk: TokenRisk | null;
+  /** This token's price next to the average of all tokenized versions of the same asset. */
+  tokenizedMarket?: { name: string; priceUsd: number; avgUsd: number; diffPct: number } | null;
+}
+
+/** What today's funds would be after each asset's worst 28-day fall of the past year. */
+export interface StressResult {
+  windowDays: number;
+  lookbackDays: number;
+  todayUsd: number; // if sold now, today
+  stressedUsd: number;
+  stressedFiat: number;
+  falls: { symbol: string; fallPct: number; from: number; valueUsd: number }[]; // largest holdings first
+  noHistory: string[]; // counted as zero: under a year of daily prices
+  rule: { currency: string; requiredAmount: number; stressedAmount: number; stillMeets: boolean } | null;
 }
 
 export interface ClassTotal {
@@ -196,6 +214,8 @@ export interface Statement {
   lookalikes: { symbol: string; address: string; valueUsd: number }[];
   dust: { count: number; valueUsd: number };
   requirement: RequirementResult | null;
+  /** Worst-month-of-the-year check. Absent on statements made before it existed. */
+  stress?: StressResult | null;
   /** Language for a translated summary alongside the English one ("en" = English only). */
   reviewerLanguage: "en" | "fr" | "de" | "es" | "it" | "nl" | "pt";
   /** SHA-256(salt ‖ sorted wallets); this goes on-chain instead of the addresses. */

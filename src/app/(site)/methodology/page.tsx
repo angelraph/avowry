@@ -64,6 +64,23 @@ export default function Methodology() {
           source.
         </p>
 
+        <h2>Worst month of the past year</h2>
+        <p>
+          For each holding we take the last 365 days of CoinGecko daily closes and find the largest fall from one day&apos;s close to the
+          close 28 days later. We apply that fall to the holding&apos;s if-sold-now value and add everything up. Stablecoins and other cash
+          equivalents count as no fall. Anything with fewer than 180 daily prices in the year counts as zero, and is named. When a
+          funds rule applies, we say whether the result would still meet it. This describes past moves, not a forecast.
+        </p>
+
+        <h2>Still held</h2>
+        <p>
+          When a statement is issued, we start a daily record. Once a day, and whenever a reviewer opens the check page more than six
+          hours after the last check, we read the same wallets&apos; balances from CoinGecko and value them at that day&apos;s prices,
+          leaving out look-alike tokens. If a rule applies, only the asset classes it accepts count toward it. The check page shows one
+          bar per day and the first day, if any, the funds fell below the required amount. The record stops when the statement
+          expires or is withdrawn.
+        </p>
+
         <h2>Data sources</h2>
         <p>
           Market and wallet data: CoinGecko API. Native SOL history: Solana RPC. Records: Solana Attestation Service. Data by

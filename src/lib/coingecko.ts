@@ -359,6 +359,26 @@ export class CoinGecko {
     return r.map((x) => ({ id: x.id, symbol: x.symbol, name: x.name, assetType: x.asset_type }));
   }
 
+  /** Percent of supply held by the 10 largest wallets (CoinGecko onchain top holders). */
+  async top10Share(token: string, network = "solana"): Promise<number | null> {
+    type R = { data: { attributes: { holders: { rank: number; percentage: string | null }[] } } };
+    const r = await this.get<R>(`/onchain/networks/${network}/tokens/${token}/top_holders`, {}, TTL.meta);
+    const top = (r.data?.attributes?.holders ?? []).filter((x) => x.rank <= 10);
+    if (!top.length) return null;
+    const sum = top.reduce((a, x) => a + (Number(x.percentage) || 0), 0);
+    return Math.round(sum * 10) / 10;
+  }
+
+  /** Average USD price across every tokenized version of each asset (CoinGecko RWA markets). */
+  async rwaPrices(ids: string[]): Promise<Map<string, number>> {
+    const out = new Map<string, number>();
+    if (!ids.length) return out;
+    type R = { id: string; tokenized_market_data?: { current_price?: number | null } }[];
+    const r = await this.get<R>("/rwas/markets", { ids: [...new Set(ids)].join(",") }, TTL.depth);
+    for (const x of r ?? []) if (x.tokenized_market_data?.current_price) out.set(x.id, x.tokenized_market_data.current_price);
+    return out;
+  }
+
   async tokenInfo(token: string, network = "solana") {
     type R = {
       data: {

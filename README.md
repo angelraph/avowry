@@ -23,14 +23,17 @@ A wallet screenshot proves nothing. A tax report answers a different question. S
    * **Where it came from**: every deposit traced to a purchase, a known exchange (Binance, Coinbase, OKX, Bybit, Kraken and others, by their public hot wallets), your own wallet, a source you name, or an unnamed address, each linked to its transaction.
    * **What it cost**: where CoinGecko knows the average buy price, the statement shows what was paid against what it's worth now.
    * **In a banker's words**: cash equivalents, tokenized stocks and funds, gold, major crypto and small, thinly traded tokens. Look-alike scam tokens count as zero.
-   * **Plain warnings**: small tokens get flagged when the on-chain facts call for it, such as a mint or freeze authority still switched on, or trading volume too thin to sell into.
+   * **Plain warnings**: small tokens get flagged when the on-chain facts call for it, such as a mint or freeze authority still switched on, the 10 largest wallets holding half or more of the supply, or trading volume too thin to sell into.
+   * **If prices fell like their worst month of the past year**: each asset's worst 4-week fall over the last 365 days of CoinGecko prices, applied to what it would fetch today, with a plain answer on whether the funds would still meet the rule. Cash counts as no fall, and anything with less than a year of prices counts as zero.
+   * **Tokenized stocks next to their market**: a TSLAx holding shows its price beside the average across every tokenized Tesla token, so a reviewer can see it's priced in line.
    * **Visa check**: does it meet the official rule, and has it been held long enough? Every rule links to its government source.
    * **In the reviewer's language**: the summary can be added in French, German, Spanish, Italian, Dutch or Portuguese. English stays the version that counts.
 4. **Avow it.** Type your name as it appears on your passport. Every wallet signs a declaration that quotes the statement's fingerprint.
 5. **Sealed on Solana.** The document's fingerprint and headline figures are recorded with the Solana Attestation Service. Avowry pays the fee. Your name and wallet addresses are never written on chain.
 6. **They check it.** The reviewer scans the QR code and drops the PDF on the check page. Change one character and it fails. They can also press **Ask the holder to confirm now**, and the holder signs from their phone. Their page turns green within seconds, verified in their own browser. A shared link shows a preview card with the headline figures, read straight from Solana.
-7. **Or the reviewer asks first.** A landlord, school or visa agent opens *Ask for proof of funds*, sets the rule, and sends one link. The applicant's builder opens with everything filled in. Once issued, one click sends the statement back, and the reviewer's private page turns green. Avowry only accepts it if its fingerprint matches the Solana record and it answers exactly what was asked (same rule, amount, currency, period and asset types).
-8. **Tell us how it went.** Holders can say whether the statement was accepted, and reviewers whether it helped. Answers are stored as they come in, and only totals are ever shown.
+7. **Still held, every day after.** The statement doesn't freeze on the day it's issued. Avowry re-reads the same wallets once a day from public data, for as long as the statement is valid, and the check page shows a day-by-day strip: *still held above £14,130 on all 12 days since issue*, or the exact day it fell below. This answers the question every officer has about a snapshot: was the money borrowed for the screenshot and moved out the next day? The holder signs nothing for it.
+8. **Or the reviewer asks first.** A landlord, school or visa agent opens *Ask for proof of funds*, sets the rule, and sends one link. The applicant's builder opens with everything filled in. Once issued, one click sends the statement back, and the reviewer's private page turns green. Avowry only accepts it if its fingerprint matches the Solana record and it answers exactly what was asked (same rule, amount, currency, period and asset types).
+9. **Tell us how it went.** Holders can say whether the statement was accepted, and reviewers whether it helped. Answers are stored as they come in, and only totals are ever shown.
 
 ## Try it
 
@@ -50,6 +53,8 @@ The closest live product is Statem (statem.finance), which proves there's real d
 | What the reviewer gets | A balance and a list of transactions | Worth today, **if sold now**, **held every day**, and **where it came from**, in the reviewer's currency |
 | "Will this get me the visa?" | Left to the reviewer | Checked against the official rule, with the government source linked |
 | On-chain record | A hash in a memo | A structured SAS attestation with expiry and withdrawal, under Avowry's own credential and schema |
+| After it's issued | Frozen on the day it was made | **Still held**: re-checked daily until it expires, shown day by day on the check page |
+| Market stress | Not covered | **Worst month of the past year** applied to the holdings, against the rule |
 | Is it really them, right now? | Identity checked once, up front | **Ask the holder to confirm now**: a live signature, checked in the reviewer's browser |
 | Who starts it | The holder | Either side. Reviewers can **ask first** with a link |
 | Prices | A swap aggregator | CoinGecko, including the long tail and tokenized stocks and gold |
@@ -73,11 +78,15 @@ CoinGecko data drives every figure. Without it there is no statement.
 | Daily prices for long tail tokens, from their deepest pool | `GET /onchain/networks/solana/tokens/{address}?include=top_pools` then `GET /onchain/networks/solana/pools/{pool}/ohlcv/day` |
 | What the holder paid (average buy price per token) | `GET /onchain/wallets/{address}/pnl` |
 | Mint and freeze authority, for the plain warnings | `GET /onchain/networks/solana/tokens/{address}/info` |
+| Share of supply held by the 10 largest wallets, for the plain warnings | `GET /onchain/networks/solana/tokens/{address}/top_holders` |
+| Average price across every tokenized version of a stock or fund | `GET /rwas/markets?ids={id}` |
+| A year of daily prices for the worst-month check | `GET /coins/{id}/market_chart/range` (365 days) and pool `ohlcv/day` |
+| Still held: the same wallets' value every day after issue (daily scheduled job) | `GET /onchain/wallets/{address}/balances`, `GET /simple/price` |
 | The same balances, transfers and trades for Ethereum, Base, Arbitrum, Optimism, Polygon, BNB Chain and Avalanche wallets | the same wallet endpoints with the EVM network |
 | Conversion into the reviewer's currency | `GET /simple/price` |
-| Live prices on the landing page and the reviewer's live re-check | `GET /simple/price`, `GET /onchain/wallets/{address}/balances` |
+| Live prices on the landing page (refreshed every 30 seconds through the server, so the key stays private) and the reviewer's live re-check | `GET /simple/price`, `GET /onchain/wallets/{address}/balances` |
 
-The builder has a **Show the CoinGecko calls behind this** toggle that lists every call for a statement. "Data by CoinGecko API" appears wherever figures are shown. Our own calculations ("if sold now", "held every day", asset classes, the visa check) are labelled as Avowry's, not CoinGecko fields.
+The builder has a **Show the CoinGecko calls behind this** toggle that lists every call for a statement. "Data by CoinGecko API" appears wherever figures are shown. Our own calculations ("if sold now", "held every day", asset classes, the worst-month check, Still held, the visa check) are labelled as Avowry's, not CoinGecko fields.
 
 ## How Solana is used
 
@@ -102,12 +111,15 @@ The builder has a **Show the CoinGecko calls behind this** toggle that lists eve
 * Free issuing has limits per wallet, per connection and per day, and pauses on mainnet before the issuer wallet runs low. Samples, sign-ins, live checks, requests and feedback are rate limited too. Connection addresses are hashed, never stored.
 * Very busy wallets never time out: if a wallet's whole history can't be read in time, earlier days count as zero (never guessed) and the statement says how far back it got.
 * A reviewer's private link keeps its key after the `#`, so browsers never send it to any server, and only a hash of it is stored.
+* Still held keeps the statement's wallet list on the server only for as long as the statement is valid, never returns it to the check page, and deletes it when the statement expires or is withdrawn. The daily job is protected by a secret (`CRON_SECRET`).
 
 ## How we calculate
 
 * **If sold now:** sell into exchange order books first, at 2% below market up to the reported 2% depth. Anything left is sold into Solana pool liquidity, treated as one constant product pool: proceeds = (R/2 × V) / (R/2 + V).
 * **Held every day:** start from today's balance and undo every later transfer to get each day's closing balance, priced with that day's CoinGecko price. It errs low: missing prices and gaps count as zero, and each gap is listed.
 * **Where it came from:** the newest deposits explain today's balance first. Whatever is left was held before the period.
+* **Worst month of the past year:** for each asset, the largest fall from one daily close to the close 28 days later, over the last 365 days of CoinGecko prices, applied to its if-sold-now value. It's a record of what already happened, not a forecast.
+* **Still held:** once a day, the statement's wallets are read again and valued at CoinGecko prices. Only the asset types the rule accepts count toward it. Look-alikes never count.
 
 The full write-up is on the site at `/methodology`.
 
@@ -137,7 +149,7 @@ Other commands:
 npm test                         # unit tests: engine, visa rules, asset classes, SAS encoding
 npm run typecheck
 npm run build
-npx tsx scripts/e2e.ts           # full flow against a running server, on devnet
+npx tsx scripts/e2e.ts           # full flow against a running server, on devnet (set CRON_SECRET to also test the daily Still held run)
 npx tsx scripts/e2e.ts http://localhost:3000 mainnet   # the same on mainnet (withdraws at the end, so the rent comes back)
 npm run sweep -- --to <your wallet> --network mainnet  # send the issuer's spare SOL back to you
 npx tsx scripts/live-check.ts <wallet> 28 gbp uk-student-london
@@ -145,7 +157,7 @@ npx tsx scripts/live-check.ts <wallet> 28 gbp uk-student-london
 
 ### Environment
 
-See `.env.example`. The CoinGecko key and the issuer key are only read on the server and never reach the browser. For live checks across several server instances (as on Vercel), connect an Upstash Redis database through the Vercel Marketplace; the app reads its KV_REST_API_URL and KV_REST_API_TOKEN. Without it, live checks use memory, which is fine for one server. Set SOLANA_RPC_URL to a Helius URL for fast, complete native SOL history.
+See `.env.example`. The CoinGecko key and the issuer key are only read on the server and never reach the browser. For live checks across several server instances (as on Vercel), connect an Upstash Redis database through the Vercel Marketplace; the app reads its KV_REST_API_URL and KV_REST_API_TOKEN. Without it, live checks use memory, which is fine for one server. Set SOLANA_RPC_URL to a Helius URL for fast, complete native SOL history. Set CRON_SECRET to any random string: Vercel runs the daily Still held job from `vercel.json` and sends it as a Bearer token.
 
 The issuer key is a normal Solana private key. You can import it into Phantom or Solflare to see its balance, and `npm run sweep` sends spare SOL back to any address you choose. Keep only a small balance in it.
 

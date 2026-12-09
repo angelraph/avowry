@@ -11,6 +11,8 @@ import { postJson } from "@/lib/client";
 import type { SealedDocument } from "@/lib/types";
 import { LANGS, type Lang } from "@/lib/i18n";
 import { Feedback } from "./Feedback";
+import { StillHeld } from "./StillHeld";
+import { CgCredit } from "./CgCredit";
 
 export interface OnChain {
   attestation: string;
@@ -170,6 +172,8 @@ export function Verifier({ id, doc: given, hideDrop }: { id: string; doc?: Seale
             <Fig label="If sold, when issued" v={money(Number(chain.realisableFiat), f)} />
             <Fig label={`Held every day, ${chain.days} days`} v={money(Number(chain.floorFiat), f)} />
           </div>
+          <CgCredit className="-mt-4" />
+          <StillHeld id={id} />
         </>
       )}
 

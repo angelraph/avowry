@@ -4,6 +4,7 @@ import { CoinGecko } from "./coingecko";
 import { nativeSolHistory, type NativeHistory } from "./solana";
 import { buildStatement, walletCommitment, type ClassInfo } from "./engine/statement";
 import { DAY } from "./engine/seasoning";
+import { STRESS_LOOKBACK_DAYS } from "./engine/stress";
 import { classify, type CoinMeta, type RwaRef } from "./assetClass";
 import { ruleById, type RequirementInput } from "./requirements";
 import { exchangeFor } from "./exchanges";
@@ -140,17 +141,28 @@ export async function buildForWallets(req: BuildRequest, progress: Progress = ()
   for (const h of holdings) if (h.coingeckoId) h.exchangeDepthUsd = depthById.get(h.coingeckoId) ?? null;
 
   // daily prices load in parallel with cost and safety lookups
-  const pricesPromise = cg.priceHistory(holdings, req.seasoningDays, now);
+  // a full year, so the price-fall check can find each asset's worst month (one call per asset either way)
+  const pricesPromise = cg.priceHistory(holdings, Math.max(req.seasoningDays, STRESS_LOOKBACK_DAYS), now);
   progress("Looking up what each holding cost and how safe small tokens are", step, total);
   const WSOL = "So11111111111111111111111111111111111111112";
-  const [pnls, risks] = await Promise.all([
+  const speculative = holdings.filter(
+    (h) => !h.isNative && (h.valueUsd ?? 0) >= 1 && classify(h, h.coingeckoId ? metaById.get(h.coingeckoId) : undefined, rwas).cls === "speculative",
+  );
+  const trackedIds = holdings
+    .filter((h) => (h.valueUsd ?? 0) >= 1)
+    .map((h) => classify(h, h.coingeckoId ? metaById.get(h.coingeckoId) : undefined, rwas).tracks?.id)
+    .filter((x): x is string => !!x);
+  const [pnls, risks, holderShares, rwaAvg] = await Promise.all([
     Promise.all(req.wallets.map((w) => settle(cg.pnl(w), [] as TokenPnl[], () => {}))),
-    Promise.all(
-      holdings
-        .filter((h) => !h.isNative && (h.valueUsd ?? 0) >= 1 && classify(h, h.coingeckoId ? metaById.get(h.coingeckoId) : undefined, rwas).cls === "speculative")
-        .map(async (h) => [h, await settle(cg.tokenInfo(h.address, h.network ?? "solana"), null, () => {})] as const),
-    ),
+    Promise.all(speculative.map(async (h) => [h, await settle(cg.tokenInfo(h.address, h.network ?? "solana"), null, () => {})] as const)),
+    Promise.all(speculative.map((h) => settle(cg.top10Share(h.address, h.network ?? "solana"), null, () => {}))),
+    settle(cg.rwaPrices(trackedIds), new Map<string, number>(), () => {}),
   ]);
+  const top10By = new Map(speculative.map((h, i) => [h, holderShares[i]]));
+  for (const h of holdings) {
+    const id = classify(h, h.coingeckoId ? metaById.get(h.coingeckoId) : undefined, rwas).tracks?.id;
+    if (id && rwaAvg.has(id)) h.tokenizedAvgUsd = rwaAvg.get(id)!;
+  }
   const pnlBy = new Map(pnls.flat().map((p) => [`${p.wallet}:${p.address}`, p]));
   for (const h of holdings) {
     const p = pnlBy.get(`${h.wallet}:${h.isNative ? WSOL : h.address}`) ?? pnlBy.get(`${h.wallet}:${h.address}`);
@@ -164,7 +176,9 @@ export async function buildForWallets(req: BuildRequest, progress: Progress = ()
     if (live(info.mint_authority)) flags.push("Its issuer can still create more of it");
     if (live(info.freeze_authority)) flags.push("Its issuer can freeze holders' balances");
     if (typeof info.gt_score === "number" && info.gt_score < 30) flags.push("Low trust score on GeckoTerminal");
-    h.risk = { gtScore: typeof info.gt_score === "number" ? Math.round(info.gt_score) : null, flags } as TokenRisk;
+    const top10 = top10By.get(h) ?? null;
+    if (top10 !== null && top10 >= 50) flags.push(`The 10 largest wallets hold ${Math.round(top10)}% of its supply`);
+    h.risk = { gtScore: typeof info.gt_score === "number" ? Math.round(info.gt_score) : null, flags, top10Pct: top10 } as TokenRisk;
   }
 
   progress("Pricing every day of the period", ++step, total);

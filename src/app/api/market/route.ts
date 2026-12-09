@@ -20,7 +20,7 @@ export async function GET() {
     const r = await cg.get<Record<string, Record<string, number>>>(
       "/simple/price",
       { ids: ASSETS.map((a) => a.id).join(","), vs_currencies: FIAT.join(","), include_24hr_change: true },
-      60,
+      30,
     );
     const usdc = r["usd-coin"];
     const fx = Object.fromEntries(FIAT.map((f) => [f, usdc && usdc.usd ? usdc[f] / usdc.usd : f === "usd" ? 1 : null]));
@@ -31,7 +31,7 @@ export async function GET() {
         assets: ASSETS.map((a) => ({ ...a, usd: r[a.id]?.usd ?? null, change24h: r[a.id]?.usd_24h_change ?? null })),
         source: "Data by CoinGecko API",
       },
-      { headers: { "cache-control": "public, s-maxage=60, stale-while-revalidate=120" } },
+      { headers: { "cache-control": "public, s-maxage=30, stale-while-revalidate=60" } },
     );
   } catch (e) {
     return NextResponse.json({ error: (e as Error).message }, { status: 502 });

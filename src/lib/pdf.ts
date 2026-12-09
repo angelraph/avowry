@@ -4,7 +4,7 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import QRCode from "qrcode";
 import { canonicalJson } from "./engine/statement";
-import { day, money, ORIGIN_LABEL, summarySentence } from "./format";
+import { day, money, ORIGIN_LABEL, stressSentence, summarySentence } from "./format";
 import { translatedSummary } from "./i18n";
 import type { AssetClassId, SealedDocument } from "./types";
 
@@ -144,6 +144,18 @@ export async function makeStatementPdf(input: {
     size: 8.5,
     color: MUTED,
   });
+  y -= 6;
+
+  // price-fall check
+  const st = stressSentence(s, { code: true });
+  if (st) {
+    ensure(40);
+    text("IF PRICES FELL LIKE THEIR WORST MONTH OF THE PAST YEAR", { size: 8, font: bold, color: MUTED });
+    text(st, { size: 10 });
+    text("From CoinGecko daily prices over the last 365 days. A record of past moves, not a forecast.", { size: 7.5, color: MUTED });
+    y -= 6;
+  }
+  text("Still held: the check page shows whether these wallets kept the funds on each day since issue.", { size: 8.5, color: MUTED });
   y -= 6;
 
   // asset classes

@@ -1,6 +1,7 @@
 import { realisableUsd } from "./realisable";
 import { computeSeasoning, DAY } from "./seasoning";
 import { mergeShares, traceHolding } from "./provenance";
+import { computeStress, type StressItem } from "./stress";
 import { DEFAULT_ACCEPTED, evaluateRequirement, type RequirementInput } from "../requirements";
 import type {
   AssetClassId,
@@ -18,11 +19,12 @@ import type {
   Trade,
   Transfer,
 } from "../types";
+import { WRAPPED_SOL } from "../types";
 
 export const METHOD =
   "avowry-method/2: if sold now = sell into exchange order books within 2% (CoinGecko tickers depth), then into Solana pool liquidity as a constant-product pool; " +
   "held every day = lowest end-of-day value rebuilt from transfers; where it came from = newest inflows explain today's balance first; " +
-  "asset classes from CoinGecko categories, ranks and RWA data. These are Avowry calculations, not CoinGecko fields.";
+  "asset classes from CoinGecko categories, ranks and RWA data; price-fall check = each asset's worst 28-day fall in a year of CoinGecko daily closes applied to if sold now (cash counts as no fall, under a year of history counts as zero). These are Avowry calculations, not CoinGecko fields.";
 
 export const VALIDITY_DAYS = 30;
 export const DUST_USD = 1;
@@ -59,6 +61,17 @@ export interface BuildInput {
 }
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
+
+/** Token price beside the average across all tokenized versions of the same asset, when CoinGecko has both. */
+function tokenizedMarket(h: Holding, ci: ClassInfo): StatementHolding["tokenizedMarket"] {
+  if (!ci.tracks || !h.tokenizedAvgUsd || !h.priceUsd || h.tokenizedAvgUsd <= 0) return null;
+  return {
+    name: ci.tracks.name,
+    priceUsd: round2(h.priceUsd),
+    avgUsd: round2(h.tokenizedAvgUsd),
+    diffPct: Math.round((h.priceUsd / h.tokenizedAvgUsd - 1) * 1000) / 10,
+  };
+}
 
 /** Drops origin shares too small to matter (under $1 or 0.1% of the total). */
 function significant(shares: ProvenanceShare[]): ProvenanceShare[] {
@@ -143,6 +156,7 @@ export function buildStatement(input: BuildInput): Statement {
       origins: significant(mergeShares(p.shares)).map((s) => ({ ...s, valueUsd: round2(s.valueUsd) })),
       costBasisUsd: h.avgBuyUsd ? round2(h.avgBuyUsd * h.amount) : null,
       risk: h.risk ?? null,
+      tokenizedMarket: tokenizedMarket(h, ci),
     });
   }
   rows.sort((a, b) => b.valueUsd - a.valueUsd);
@@ -174,6 +188,23 @@ export function buildStatement(input: BuildInput): Statement {
     );
     requirement = evaluateRequirement({ ...input.requirement, accepted }, daily, input.usdToRequirement ?? usdToFiat);
   }
+
+  const stressItems: StressItem[] = counted.map((h) => ({
+    symbol: h.symbol,
+    cls: info.get(h)!.cls,
+    realisableUsd: realisableUsd(h),
+    key: h.isNative && (h.network ?? "solana") === "solana" ? WRAPPED_SOL : h.address,
+  }));
+  const stress = computeStress({
+    items: stressItems,
+    prices: input.prices,
+    now,
+    usdToFiat,
+    rule:
+      requirement && requirement.requiredAmount > 0
+        ? { requiredAmount: requirement.requiredAmount, accepted: requirement.accepted, usdToRule: input.usdToRequirement ?? usdToFiat, currency: requirement.currency }
+        : null,
+  });
 
   const notes = [...input.notes, ...seasoning.gaps];
   if (holdings.length >= 50)
@@ -212,6 +243,7 @@ export function buildStatement(input: BuildInput): Statement {
     lookalikes: lookalikes.map((h) => ({ symbol: h.symbol, address: h.address, valueUsd: round2(h.valueUsd!) })),
     dust: { count: dust.count, valueUsd: round2(dust.valueUsd) },
     requirement,
+    stress,
     reviewerLanguage: input.reviewerLanguage ?? "en",
     walletCommitment: input.walletCommitment,
     notes,

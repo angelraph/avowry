@@ -92,3 +92,24 @@ export function requirementSentence(s: Statement, opts: { code?: boolean } = {})
       return `The ${r.title} has no fixed funds amount; the reviewer decides what is enough.`;
   }
 }
+
+/** One factual line about the worst-month price-fall check, or null when it wasn't run. */
+export function stressSentence(s: Statement, opts: { code?: boolean } = {}): string | null {
+  const x = s.stress;
+  if (!x || x.todayUsd <= 0) return null;
+  const f = s.fiat;
+  const lead = x.falls[0];
+  const what = lead ? ` (${lead.symbol} ${lead.fallPct.toLocaleString("en-GB")}% in the 4 weeks from ${day(lead.from)})` : "";
+  let line =
+    x.falls.length === 0 && x.noHistory.length === 0
+      ? `These funds are held in cash equivalents, so a fall in crypto prices would not change them (${money(x.stressedFiat, f, opts)} if sold now).`
+      : `If each asset fell as much as in its worst 4 weeks of the past year${what}, these funds would be worth ${money(x.stressedFiat, f, opts)} if sold.`;
+  if (x.rule) {
+    const m = (n: number) => money(n, x.rule!.currency, opts);
+    line += x.rule.stillMeets
+      ? ` That is still above the ${m(x.rule.requiredAmount)} required.`
+      : ` That would be below the ${m(x.rule.requiredAmount)} required.`;
+  }
+  if (x.noHistory.length) line += ` ${x.noHistory.join(", ")} counted as zero here (under a year of daily prices).`;
+  return line;
+}

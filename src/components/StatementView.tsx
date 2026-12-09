@@ -1,7 +1,8 @@
 "use client";
 
 import type { AssetClassId, Declaration, Statement } from "@/lib/types";
-import { day, money, ORIGIN_LABEL, requirementSentence, short } from "@/lib/format";
+import { CgCredit } from "./CgCredit";
+import { day, money, ORIGIN_LABEL, requirementSentence, short, stressSentence } from "@/lib/format";
 import { translatedSummary, type Lang } from "@/lib/i18n";
 import { networkName, txUrl } from "@/lib/chains";
 
@@ -172,6 +173,28 @@ export function StatementView({
         />
       </div>
 
+      {s.stress && stressSentence(s) && (
+        <div
+          className={`rounded-xl border p-5 ${s.stress.rule && !s.stress.rule.stillMeets ? "border-warn bg-warn-soft" : "border-rule bg-card"}`}
+        >
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h3 className="text-sm font-semibold">If prices fell like their worst month of the past year</h3>
+            <span className="num font-serif text-2xl">{money(s.stress.stressedFiat, f)}</span>
+          </div>
+          <p className="mt-1 text-sm text-ink">{stressSentence(s)}</p>
+          {s.stress.falls.length > 1 && (
+            <ul className="mt-3 flex flex-wrap gap-2 text-xs">
+              {s.stress.falls.map((x) => (
+                <li key={x.symbol} className="rounded-full border border-rule bg-white px-2.5 py-1 text-muted">
+                  {x.symbol} <span className={x.fallPct < 0 ? "text-bad" : "text-seal"}>{x.fallPct}%</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="mt-2 text-xs text-muted">From CoinGecko daily prices over the last 365 days. A record of past moves, not a forecast.</p>
+        </div>
+      )}
+
       {s.classes.length > 0 && (
         <div className="rounded-xl border border-rule bg-card p-5">
           <h3 className="text-sm font-semibold">What the money is held in</h3>
@@ -269,6 +292,17 @@ export function StatementView({
                         ))}
                       </div>
                     )}
+                    {h.tokenizedMarket && (
+                      <div className="mt-0.5 text-xs text-muted">
+                        {h.symbol} ${h.tokenizedMarket.priceUsd.toFixed(2)}, average across all tokenized {h.tokenizedMarket.name} tokens $
+                        {h.tokenizedMarket.avgUsd.toFixed(2)} (
+                        <span className={Math.abs(h.tokenizedMarket.diffPct) >= 2 ? "text-warn" : "text-seal"}>
+                          {h.tokenizedMarket.diffPct > 0 ? "+" : ""}
+                          {h.tokenizedMarket.diffPct}%
+                        </span>
+                        )
+                      </div>
+                    )}
                     <div className="text-xs text-muted">
                       {h.symbol} · {CLASS_LABEL[h.cls]} · {networkName(h.network)} · <span className="font-mono">{short(h.address)}</span>
                     </div>
@@ -342,10 +376,11 @@ export function StatementView({
       )}
 
       <p className="text-xs leading-relaxed text-muted">
-        {s.attribution}. “If sold now”, “held every day”, “came from”, asset classes and the funds-rule check are Avowry&apos;s
+        {s.attribution}. “If sold now”, “held every day”, “came from”, asset classes, the price-fall check and the funds-rule check are Avowry&apos;s
         own calculations from CoinGecko and Solana data, not CoinGecko fields. Rate used: 1 USD = {s.usdToFiat.toLocaleString()}{" "}
         {f.toUpperCase()}.
       </p>
+      <CgCredit />
     </div>
   );
 }

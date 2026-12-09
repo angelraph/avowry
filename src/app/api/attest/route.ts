@@ -4,6 +4,7 @@ import { statementHash } from "@/lib/engine/statement";
 import { checkDeclaration, documentHash } from "@/lib/declaration";
 import { buildAttestTransaction, issueSponsored, issuerBalanceSol, type AttestationData } from "@/lib/sas";
 import { clientId, limited, LIMITS } from "@/lib/limit";
+import { startWatch } from "@/lib/watch";
 
 /** Below this, free issuing pauses on mainnet so the issuer wallet is never drained. */
 const SPONSOR_FLOOR_SOL = 0.01;
@@ -54,6 +55,7 @@ export async function POST(req: Request) {
       const addr = assertAddress(payer);
       if (!statement.wallets.includes(addr)) throw new Error("The paying wallet must be one of the statement's wallets.");
       const r = await buildAttestTransaction(addr, data, statement.expiresAt, n);
+      await watchQuietly(statement, r.attestation, n);
       return NextResponse.json({ ...r, documentHash: docHash, cluster: n, sponsored: false });
     }
     const who = [...statement.wallets].sort().join(",");
@@ -69,9 +71,19 @@ export async function POST(req: Request) {
     if (n === "mainnet-beta" && (await issuerBalanceSol(n)) < SPONSOR_FLOOR_SOL)
       throw new Error("Free issuing is paused for a moment. You can still issue by paying the small network fee from your wallet.");
     const r = await issueSponsored(data, statement.expiresAt, n);
+    await watchQuietly(statement, r.attestation, n);
     return NextResponse.json({ ...r, documentHash: docHash, cluster: n, sponsored: true });
   } catch (e) {
     console.error(e);
     return NextResponse.json({ error: (e as Error).message }, { status: 400 });
+  }
+}
+
+/** Starts the daily Still held record. A store hiccup must never fail an issued statement. */
+async function watchQuietly(statement: Statement, attestation: string, cluster: string) {
+  try {
+    await startWatch(statement, attestation, cluster);
+  } catch (e) {
+    console.error("still-held start", e);
   }
 }

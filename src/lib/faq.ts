@@ -24,6 +24,14 @@ export const FAQ_GROUPS: { title: string; items: FaqItem[] }[] = [
         a: "Mainnet is the real Solana network, so statements recorded there are the ones to send to an embassy or a bank. Devnet is Solana's free test network, handy for trying Avowry out. Both use the same live prices. You pick one with the switch in the app, and the check page finds a statement on either.",
       },
       {
+        q: "Can the reviewer see if the money moves after the statement?",
+        a: "Yes. That's Still held. Once a statement is issued, Avowry reads the same wallets again every day from public data, for as long as the statement is valid. The check page shows a strip with one bar per day and says plainly whether the funds stayed above the required amount, or the exact day they fell below it. You don't sign anything for this, and nothing can be moved by it. Withdraw the statement and the daily checks stop.",
+      },
+      {
+        q: "What is the worst-month check?",
+        a: "For each thing you hold, Avowry looks at the last 365 days of CoinGecko prices and finds its biggest fall over any 4 weeks. It applies that fall to what your holdings would fetch today and tells the reviewer whether you'd still meet the rule. Stablecoins count as no fall, and anything with less than a year of prices counts as zero. It's a record of what already happened, not a forecast.",
+      },
+      {
         q: "Do I need to be technical?",
         a: "No. If you can connect a wallet like Phantom or Solflare and tap Sign, you can make a statement in about two minutes. The person checking it doesn't need to know anything about crypto at all.",
       },

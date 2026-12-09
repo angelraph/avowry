@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useWallet } from "@solana/wallet-adapter-react";
 import { WalletButton } from "@/components/app/WalletPicker";
+import { FirstRun } from "@/components/FirstRun";
 import bs58 from "bs58";
 import { StatementView } from "@/components/StatementView";
 import { RequirementPicker } from "@/components/RequirementPicker";
@@ -273,6 +274,8 @@ export default function BuildPage() {
         Four steps, about two minutes. You only ever sign messages: Avowry never asks you to approve a transaction or move
         funds.
       </p>
+
+      {!request && <FirstRun />}
 
       {request && (
         <section className="mt-6 rounded-2xl border border-seal/30 bg-seal-soft/60 p-5">

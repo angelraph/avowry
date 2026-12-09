@@ -18,7 +18,7 @@ export interface Market {
 
 const Ctx = createContext<{ market: Market | null; prev: Market | null }>({ market: null, prev: null });
 
-/** Polls live CoinGecko prices once a minute and shares them with the page. */
+/** Polls live CoinGecko prices every 30 seconds (through our server, so the key never reaches the browser). */
 export function MarketProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<{ market: Market | null; prev: Market | null }>({ market: null, prev: null });
   useEffect(() => {
@@ -35,7 +35,7 @@ export function MarketProvider({ children }: { children: React.ReactNode }) {
       }
     };
     load();
-    const t = setInterval(load, 60_000);
+    const t = setInterval(load, 30_000);
     return () => {
       alive = false;
       clearInterval(t);

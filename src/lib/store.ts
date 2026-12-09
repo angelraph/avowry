@@ -64,3 +64,35 @@ export async function getJson<T>(key: string): Promise<T | null> {
   if (!e || e.until < Date.now()) return null;
   return JSON.parse(e.v) as T;
 }
+
+export async function delKey(key: string): Promise<void> {
+  if (hasRedis()) {
+    await redis(["DEL", key]);
+    return;
+  }
+  memKv.delete(key);
+  mem.delete(key);
+}
+
+const memSets = ((globalThis as { __avowrySets?: Map<string, Set<string>> }).__avowrySets ??= new Map());
+
+export async function setAdd(key: string, member: string): Promise<void> {
+  if (hasRedis()) {
+    await redis(["SADD", key, member]);
+    return;
+  }
+  memSets.set(key, (memSets.get(key) ?? new Set()).add(member));
+}
+
+export async function setRemove(key: string, member: string): Promise<void> {
+  if (hasRedis()) {
+    await redis(["SREM", key, member]);
+    return;
+  }
+  memSets.get(key)?.delete(member);
+}
+
+export async function setMembers(key: string): Promise<string[]> {
+  if (hasRedis()) return ((await redis(["SMEMBERS", key])) as string[] | null) ?? [];
+  return [...(memSets.get(key) ?? [])];
+}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useMarket } from "./LiveMarket";
 
 const FIATS = [
@@ -24,6 +24,12 @@ const KIND_COLOR: Record<string, string> = {
 export function LiveGrid() {
   const { market } = useMarket();
   const [fiat, setFiat] = useState<(typeof FIATS)[number]>(FIATS[0]);
+  const [tick, setTick] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setTick(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+  const age = market ? Math.max(0, Math.round((tick - market.updatedAt) / 1000)) : null;
   const rate = market?.fx[fiat[0]] ?? null;
   const fmt = (usd: number) => {
     const v = usd * (rate ?? 1);
@@ -65,7 +71,11 @@ export function LiveGrid() {
         )}
       </div>
       <p className="mt-4 text-xs text-muted">
-        Updated every minute. Data by CoinGecko API.{market ? ` Last update ${new Date(market.updatedAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}.` : ""}
+        Refreshed every 30 seconds.{age !== null ? ` Updated ${age < 2 ? "just now" : `${age}s ago`}.` : ""} Data by{" "}
+        <a className="underline" href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer">
+          CoinGecko API
+        </a>
+        .
       </p>
     </div>
   );
