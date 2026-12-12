@@ -88,7 +88,7 @@ export function ReadyPlan({ s, input }: { s: Statement; input: RequirementInput 
         </div>
       )}
 
-      {p.status === "short" && p.uncounted > 0 && (
+      {p.status === "short" && p.uncounted >= 1 && (
         <p className="mt-3 text-sm text-ink">
           You also hold {m(p.uncounted)} that this rule doesn&apos;t count. If the reviewer accepts those tokens, tick them under &ldquo;Count towards the rule&rdquo;.
         </p>
