@@ -2,6 +2,8 @@
 
 **Proof of funds for people who hold crypto.** Turn your Solana wallets into a statement that an embassy, bank or landlord can check in seconds: what you hold, what it would fetch, how long you've held it, and where it came from.
 
+Most crypto statements are a snapshot: a picture of your wallet on one day. Avowry checks your funds against the official rule, counts only what you held on every day of the period, keeps checking after it is issued, tells you the date you will be ready if you are not yet, and lets anyone verify it on Solana without trusting us.
+
 Built for **Long Tail**, the CoinGecko API and Superteam hackathon on Solana. Track: **Consumer Apps**. Everything here was written from 1 December 2026.
 
 ![Avowry home](docs/screenshot-home.jpg)
@@ -11,6 +13,8 @@ Built for **Long Tail**, the CoinGecko API and Superteam hackathon on Solana. Tr
 Millions of people keep real savings in crypto and still get told it doesn't count. A student applying for a UK visa needs to show £14,130 held for 28 days in a row. A tenant needs to show they can cover the deposit. A bank wants to know where a deposit came from before it releases it.
 
 A wallet screenshot proves nothing. A tax report answers a different question. So people sell at a bad moment, wait weeks to build a paper trail, or miss the visa altogether.
+
+It is also dangerous. On 1 December 2026 the FBI warned that fake investors ask startups for crypto proof of funds, then get them to move crypto or share keys ([IC3 alert I-120126-PSA](https://www.ic3.gov/PSA/2026/PSA261201)). Avowry never asks for either. You only ever sign a plain message.
 
 ## What Avowry does
 
@@ -36,7 +40,8 @@ A wallet screenshot proves nothing. A tax report answers a different question. S
 9. **Tell us how it went.** Holders can say whether the statement was accepted, and reviewers whether it helped. Answers are stored as they come in, and only totals are ever shown. The landing page shows a total only once at least 5 real answers back it up.
 10. **Works as Solana Blinks.** Avowry links unfurl as Blinks on X and in wallets. A statement link (`/v/...`) shows whether it's genuine and still held. A reviewer's request link (`/a/...`) has a *Make my statement* button. The live check link (`/c/...`) lets the holder sign the confirmation right inside the Blink. None of them ever asks for a transaction.
 11. **Alerts when the money moves.** If a statement's funds fall below the rule after issue, the reviewer's private request page says so at the top, and the holder sees the same warning on *My statements*. Five days before a statement expires, *My statements* offers **Renew**, which reopens the builder with the same settings.
-12. **Help when it's not enough yet.** If the wallets hold less than the rule asks for, the holder (and only the holder) sees how far short they are and why: money that arrived too recently, tokens the rule doesn't count, the stay length or accommodation option, or a wallet they haven't added.
+12. **Ready by: the date you qualify.** After building, the holder sees a plan for the rule they picked. Enough but too recent: *ready on 6 Jan if the money stays put*. Short: *add £6,130, then you are ready 28 days later*. It also checks the rule against a month like the worst of the past year from CoinGecko history and says how much to keep in stablecoins to stay above it. One tap adds the date to their calendar. Only the holder sees it.
+13. **Help when it's not enough yet.** If the wallets hold less than the rule asks for, the holder (and only the holder) sees how far short they are and why: money that arrived too recently, tokens the rule doesn't count, the stay length or accommodation option, or a wallet they haven't added.
 
 ## Try it
 
@@ -127,6 +132,7 @@ The builder has a **Show the CoinGecko calls behind this** toggle that lists eve
 * **Held every day:** start from today's balance and undo every later transfer to get each day's closing balance, priced with that day's CoinGecko price. It errs low: missing prices and gaps count as zero, and each gap is listed.
 * **Where it came from:** the newest deposits explain today's balance first. Whatever is left was held before the period.
 * **Worst month of the past year:** for each asset, the largest fall from one daily close to the close 28 days later, over the last 365 days of CoinGecko prices, applied to its if-sold-now value. It's a record of what already happened, not a forecast.
+* **Ready by:** the ready date is today plus the days the rule still needs (the full period after a top-up). The top-up is the rule amount minus what the rule counts today. The bad-month buffer applies the worst-month fall to the counted assets: the stablecoins to add are the gap, and the crypto to move into stablecoins is the gap divided by the share each moved unit saves.
 * **Still held:** once a day, the statement's wallets are read again and valued at CoinGecko prices. Only the asset types the rule accepts count toward it. Look-alikes never count.
 
 The full write-up is on the site at `/methodology`.

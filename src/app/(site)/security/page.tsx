@@ -5,7 +5,7 @@ export const metadata = { title: "Security" };
 
 const ITEMS = [
   ["Messages, never transactions", "The only thing Avowry ever asks your wallet to do is sign a plain text message. Messages can't move tokens, approve spending or change anything. Every message tells you so in plain words before you sign."],
-  ["Nothing to drain", "Scammers posing as investors or agents ask for crypto proof of funds and then trick people into approving a transaction. Our whole design avoids that. If anyone asks you to approve a transaction to prove your funds, refuse."],
+  ["Nothing to drain", "On 1 Dec 2026 the FBI warned that fake investors ask startups for crypto proof of funds, then get them to move crypto or hand over keys. Avowry never asks for either. If anyone asks you to approve a transaction, move crypto or share a key to prove your funds, refuse. And be wary of an investor who asks you for proof of funds at all: the FBI calls that the biggest red flag."],
   ["Tamper evident", "Each statement's SHA-256 fingerprint is recorded with the Solana Attestation Service. Change a single character in the PDF and the check page will say it doesn't match."],
   ["Only real statements get sealed", "The server signs every statement it builds and only records statements it built itself, after every listed wallet has signed the holder's declaration."],
   ["Forgeries are rejected", "The check page only accepts records issued under Avowry's own credential, schema and signing key. A look-alike record made by anyone else is refused."],

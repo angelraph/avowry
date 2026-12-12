@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useWallet } from "@solana/wallet-adapter-react";
 import { WalletButton } from "@/components/app/WalletPicker";
 import { FirstRun } from "@/components/FirstRun";
-import { ShortfallHelp } from "@/components/ShortfallHelp";
+import { ReadyPlan } from "@/components/ReadyPlan";
 import bs58 from "bs58";
 import { StatementView } from "@/components/StatementView";
 import { RequirementPicker } from "@/components/RequirementPicker";
@@ -439,7 +439,7 @@ export default function BuildPage() {
             </div>
           )}
 
-          {!issued && <ShortfallHelp s={built.statement} input={requirement} />}
+          {!issued && <ReadyPlan s={built.statement} input={requirement} />}
 
           <StatementView s={built.statement} summary={built.summary} preview={built.preview} declaration={issued ? declaration : null} />
 

@@ -32,6 +32,14 @@ export const FAQ_GROUPS: { title: string; items: FaqItem[] }[] = [
         a: "For each thing you hold, Avowry looks at the last 365 days of CoinGecko prices and finds its biggest fall over any 4 weeks. It applies that fall to what your holdings would fetch today and tells the reviewer whether you'd still meet the rule. Stablecoins count as no fall, and anything with less than a year of prices counts as zero. It's a record of what already happened, not a forecast.",
       },
       {
+        q: "What is Ready by?",
+        a: "When you build a statement for a rule, Avowry tells you when you meet it. If you have enough but it arrived recently, you get the date you qualify, as long as the money stays put. If you are short, you see exactly how much to add and the date you would be ready after that. It also checks whether a month like the worst of the past year would push you under, and how much to keep in stablecoins to be safe. You can add the date to your calendar. Only you see this, never the reviewer.",
+      },
+      {
+        q: "Who accepts an Avowry statement?",
+        a: "It is independent evidence, not a bank statement, and the person reviewing it decides how much weight to give it. It suits reviewers who ask about crypto holdings directly: landlords, schools, OTC desks, lenders and border checks that want to see you can support your stay. Some visas, like UK student visas, ask for a bank statement. There, use Ready by to plan when to move the money into your account so it is held for the full 28 days, and send the Avowry statement alongside to show where the money came from.",
+      },
+      {
         q: "Do I need to be technical?",
         a: "No. If you can connect a wallet like Phantom or Solflare and tap Sign, you can make a statement in about two minutes. The person checking it doesn't need to know anything about crypto at all.",
       },
