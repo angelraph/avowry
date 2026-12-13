@@ -5,6 +5,7 @@ import { useWallet } from "@solana/wallet-adapter-react";
 import { WalletButton } from "@/components/app/WalletPicker";
 import { FirstRun } from "@/components/FirstRun";
 import { ReadyPlan } from "@/components/ReadyPlan";
+import { Feedback } from "@/components/Feedback";
 import bs58 from "bs58";
 import { StatementView } from "@/components/StatementView";
 import { RequirementPicker } from "@/components/RequirementPicker";
@@ -443,6 +444,16 @@ export default function BuildPage() {
           {!issued && <ReadyPlan s={built.statement} input={requirement} />}
 
           <StatementView s={built.statement} summary={built.summary} preview={built.preview} declaration={issued ? declaration : null} />
+
+          <Feedback
+            role="tester"
+            purpose={built.statement.requirement?.ruleId ?? built.statement.purpose}
+            question="Did it help? Tell us honestly."
+            options={[
+              { value: "helped", label: "Yes, it helped" },
+              { value: "not_helped", label: "Not really" },
+            ]}
+          />
 
           {!built.preview && built.unnamedSenders.length > 0 && (
             <div className="rounded-xl border border-rule bg-card p-5">

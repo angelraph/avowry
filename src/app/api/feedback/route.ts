@@ -3,17 +3,17 @@ import { z } from "zod";
 import { getNumbers, incr, pushJson } from "@/lib/store";
 import { clientId, limited, LIMITS } from "@/lib/limit";
 
-const OUTCOMES = ["accepted", "waiting", "rejected", "useful", "not_useful"] as const;
+const OUTCOMES = ["accepted", "waiting", "rejected", "useful", "not_useful", "helped", "not_helped"] as const;
 
 const Body = z.object({
-  role: z.enum(["holder", "reviewer"]),
+  role: z.enum(["holder", "reviewer", "tester"]),
   outcome: z.enum(OUTCOMES),
   purpose: z.string().max(40).optional(),
   comment: z.string().max(500).optional(),
   attestation: z.string().max(60).optional(),
 });
 
-/** Real feedback from holders ("was it accepted?") and reviewers ("was this useful?"). */
+/** Real feedback from holders ("was it accepted?") and reviewers ("was this useful?") and people trying it ("did it help?"). */
 export async function POST(req: Request) {
   const stop = await limited([[LIMITS.feedback, clientId(req)]], "answers");
   if (stop) return stop;

@@ -14,7 +14,7 @@ export function Feedback({
   purpose,
   compact,
 }: {
-  role: "holder" | "reviewer";
+  role: "holder" | "reviewer" | "tester";
   question: string;
   options: Opt[];
   attestation?: string;
