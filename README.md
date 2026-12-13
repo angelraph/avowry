@@ -6,6 +6,13 @@ Most crypto statements are a snapshot: a picture of your wallet on one day. Avow
 
 Built for **Long Tail**, the CoinGecko API and Superteam hackathon on Solana. Track: **Consumer Apps**. Everything here was written from 1 December 2026.
 
+| | |
+|---|---|
+| **Live app** | [avowry.vercel.app](https://avowry.vercel.app) (free, no sign-up; pick a sample wallet if you have none) |
+| **Demo video** (2:27) | [youtu.be/2fR5az2Z_aU](https://youtu.be/2fR5az2Z_aU) |
+| **A real statement on Solana mainnet** | [Check it](https://avowry.vercel.app/v/8kHtU4LYCxc7sKMDoRUdn8ijP33QViKX8N3yJcLuDtFW) · [the attestation on Solana Explorer](https://explorer.solana.com/address/8kHtU4LYCxc7sKMDoRUdn8ijP33QViKX8N3yJcLuDtFW) |
+| **Ask for proof as a reviewer** | [avowry.vercel.app/request](https://avowry.vercel.app/request) |
+
 ![Avowry home](docs/screenshot-home.jpg)
 
 ## The problem
@@ -45,7 +52,7 @@ It is also dangerous. On 1 December 2026 the FBI warned that fake investors ask 
 
 ## Try it
 
-* **Live app:** see the deployment link on the submission.
+* **Live app:** [avowry.vercel.app](https://avowry.vercel.app)
 * **No wallet?** Open *Make a statement* and pick a sample (Saver, Investor or Trader). It builds a real statement from a public wallet, clearly marked as a preview that can't be issued.
 
 | First run: three plain steps | Worst month of the past year, against the rule |
