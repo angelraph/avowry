@@ -48,7 +48,9 @@ It is also dangerous. On 1 December 2026 the FBI warned that fake investors ask 
 10. **Works as Solana Blinks.** Avowry links unfurl as Blinks on X and in wallets. A statement link (`/v/...`) shows whether it's genuine and still held. A reviewer's request link (`/a/...`) has a *Make my statement* button. The live check link (`/c/...`) lets the holder sign the confirmation right inside the Blink. None of them ever asks for a transaction.
 11. **Alerts when the money moves.** If a statement's funds fall below the rule after issue, the reviewer's private request page says so at the top, and the holder sees the same warning on *My statements*. Five days before a statement expires, *My statements* offers **Renew**, which reopens the builder with the same settings.
 12. **Ready by: the date you qualify.** After building, the holder sees a plan for the rule they picked. Enough but too recent: *ready on 6 Jan if the money stays put*. Short: *add £6,130, then you are ready 28 days later*. It also checks the rule against a month like the worst of the past year from CoinGecko history and says how much to keep in stablecoins to stay above it. One tap adds the date to their calendar. Only the holder sees it.
-13. **Help when it's not enough yet.** If the wallets hold less than the rule asks for, the holder (and only the holder) sees how far short they are and why: money that arrived too recently, tokens the rule doesn't count, the stay length or accommodation option, or a wallet they haven't added.
+13. **Cashing out to your bank.** Banks have to ask where money came from before they accept it, and HMRC lists crypto wallets as evidence of wealth. The *Cashing out to my bank (source of funds)* purpose checks the amount you plan to move and puts the full money trail in front of the bank.
+14. **A note for the reviewer.** Every PDF opens with one plain page for someone who has never touched crypto: what the statement proves, how it was measured, how to check it in 30 seconds, and what it is not.
+15. **Help when it's not enough yet.** If the wallets hold less than the rule asks for, the holder (and only the holder) sees how far short they are and why: money that arrived too recently, tokens the rule doesn't count, the stay length or accommodation option, or a wallet they haven't added.
 
 ## Try it
 
@@ -78,6 +80,15 @@ The closest live product is Statem (statem.finance), which proves there's real d
 | Who starts it | The holder | Either side. Reviewers can **ask first** with a link |
 | Prices | A swap aggregator | CoinGecko, including the long tail and tokenized stocks and gold |
 | ID data stored | Yes, by the KYC provider | None. The holder declares their name and signs it with every wallet |
+
+On 11 December 2026, Owego, a Solana stablecoin spending app, announced verified statements for visa applications from a Solana wallet. Two products arriving at the same idea in the same month shows the need is real. What Avowry offers any reviewer, whoever made the statement in front of them:
+
+* **Check it without trusting us.** The fingerprint, figures and expiry live in a Solana Attestation Service record. Anyone can read it on Solana Explorer, and the check page compares the PDF in the reviewer's own browser.
+* **It keeps checking.** Still held re-reads the same wallets every day until the statement expires.
+* **The official rule, not a guess.** Over 30 rules with their government source, including cashing out to a bank.
+* **Live proof it's the holder,** signed from their phone while the reviewer watches.
+* **The reviewer can ask first,** with one link, and gets back exactly what they asked for.
+* **Open source,** so the method can be checked line by line.
 
 Where Statem is ahead: a verified identity. Avowry's answer is the signed declaration plus live confirmation, which an officer can match to the passport in front of them, and no ID documents are ever collected.
 
