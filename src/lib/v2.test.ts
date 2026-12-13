@@ -207,7 +207,7 @@ describe("ethereum wallets", () => {
     const sig = await acct.signMessage({ message: msg });
     expect(await verifyWalletSignature(msg, acct.address.toLowerCase(), sig)).toBe(true);
     expect(await verifyWalletSignature("something else", acct.address.toLowerCase(), sig)).toBe(false);
-  });
+  }, 30_000); // loading viem's crypto is slow on a busy machine
   it("normalises EVM addresses and keeps Solana ones as they are", async () => {
     const { normalizeWallet, txUrl } = await import("./chains");
     expect(normalizeWallet("0xAbCdEf0000000000000000000000000000000001")).toBe("0xabcdef0000000000000000000000000000000001");

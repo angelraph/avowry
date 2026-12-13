@@ -352,6 +352,20 @@ export const RULES: Rule[] = [
     note: () => "The amount your landlord or agent asked to see (for example 12 months' rent).",
   },
   {
+    id: "bank-source",
+    group: "Other",
+    title: "Cashing out to my bank (source of funds)",
+    currency: "gbp",
+    daysRequired: 0,
+    source: "https://www.gov.uk/hmrc-internal-manuals/economic-crime-supervision-handbook/ecsh33358",
+    sourceName: "HMRC, Economic Crime Supervision Handbook: source of funds and source of wealth",
+    checkedOn: "2026-12-13",
+    needs: ["amount"],
+    amount: (i) => (i.amount && i.amount > 0 ? i.amount : null),
+    note: () =>
+      "The amount you plan to move to your bank. Banks have to ask where money came from before they accept it, and HMRC lists crypto wallets as evidence of wealth. This statement shows every deposit traced to a purchase, an exchange, your own wallet or a source you name.",
+  },
+  {
     id: "custom",
     group: "Other",
     title: "Another amount I was asked for",

@@ -63,7 +63,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </Link>
 
           <div className="mt-5 px-3">
-            <p className="mb-2 text-xs font-medium text-muted">Network</p>
+            <p className="mb-2 text-xs font-medium text-muted">Statements</p>
             <NetworkSwitch compact />
           </div>
 

@@ -46,11 +46,11 @@ export function NetworkSwitch({ compact }: { compact?: boolean }) {
             role="radio"
             aria-checked={on}
             onClick={() => setN(x)}
-            title={x === "mainnet-beta" ? "Real statements on Solana mainnet" : "Free test statements on Solana devnet"}
+            title={x === "mainnet-beta" ? "Real statements, recorded on Solana mainnet" : "Free practice statements on Solana devnet. Nothing real is recorded."}
             className={`flex items-center gap-1.5 rounded-full px-3 py-1 font-medium transition-colors ${on ? "bg-white text-navy shadow-sm" : "text-navy/60 hover:text-navy"}`}
           >
             <span className={`h-1.5 w-1.5 rounded-full ${x === "mainnet-beta" ? "bg-seal" : "bg-gold"}`} />
-            {NETWORK_LABEL[x]}
+            {x === "mainnet-beta" ? "Real" : "Test"}
           </button>
         );
       })}

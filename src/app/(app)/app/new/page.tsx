@@ -32,6 +32,7 @@ function purposeOf(r: RequirementInput | null): Purpose {
   const rule = ruleById(r.ruleId);
   if (rule?.group === "UK" || rule?.group === "Schengen" || rule?.group === "Study") return "visa";
   if (r.ruleId === "rental") return "rental";
+  if (r.ruleId === "bank-source") return "bank";
   return "other";
 }
 
