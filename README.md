@@ -65,6 +65,17 @@ It is also dangerous. On 1 December 2026 the FBI warned that fake investors ask 
 |---|
 | ![Check](docs/screenshot-verify.jpg) |
 
+## What testers told us
+
+On 13 December 2026 we asked people to try Avowry and answer one question at the bottom of the preview: "Did it help?" By the morning of 14 December, **12 of 12 said yes**. The live count is public at [/api/feedback](https://avowry.vercel.app/api/feedback) (anonymous totals only, never edited).
+
+What some of them wrote back, quoted as sent, without names:
+
+> "I've made use it and I must say this is really easy to use. User friendly, everything running smoothly. It gave me a detailed breakdown of my statement. Not only that but also gave me hints on what to do to up my chances of getting my visa approved"
+
+> "This is great actually. It makes it easy and also let you monitor what you need exactly when you want to process your visa, or things needed for your travel package. It is really helpful"
+
+The "hints" and "monitor what you need" they mention are the Ready by plan: how much to add, and the date the money has been held long enough.
 ## How Avowry compares
 
 The closest live product is Statem (statem.finance), which proves there's real demand. From its public site on 2 December 2026, it does several things well: identity checks through a KYC provider, a fingerprint stamped on Solana, a public check page, a glossary for reviewers, and support for several chains. Avowry takes a different approach to the same problem.
