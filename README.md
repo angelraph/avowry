@@ -12,6 +12,7 @@ Built for **Long Tail**, the CoinGecko API and Superteam hackathon on Solana. Tr
 | **Demo video** (2:27) | [youtu.be/2fR5az2Z_aU](https://youtu.be/2fR5az2Z_aU) |
 | **A real statement on Solana mainnet** | [Check it](https://avowry.vercel.app/v/8kHtU4LYCxc7sKMDoRUdn8ijP33QViKX8N3yJcLuDtFW) · [the attestation on Solana Explorer](https://explorer.solana.com/address/8kHtU4LYCxc7sKMDoRUdn8ijP33QViKX8N3yJcLuDtFW) |
 | **Ask for proof as a reviewer** | [avowry.vercel.app/request](https://avowry.vercel.app/request) |
+| **Write-ups on how it was built** | [Medium: A wallet screenshot proves nothing](https://medium.com/@uzoechiraphael1/a-wallet-screenshot-proves-nothing-so-i-built-one-that-does-ac17edb1bf40) · [X: 5 things I learned](https://x.com/RaphElevator/status/2133722452412780673) · [LinkedIn: Your crypto is real money](https://www.linkedin.com/pulse/your-crypto-real-money-so-why-wont-anyone-accept-proof-raphael-ttmbe/) |
 
 ![Avowry home](docs/screenshot-home.jpg)
 
